@@ -41,7 +41,7 @@ fn brute_force_search(
 }
 
 #[pymodule]
-fn vector_search(_py: Python, m: &PyModule) -> PyResult<()> {
+fn vector_search(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(brute_force_search, m)?)?;
     Ok(())
 }
