@@ -9,6 +9,12 @@ import numpy as np
 
 logger = get_logger(__name__)
 
+try:
+    import vector_search as _rust_vector_search
+except ImportError:
+    _rust_vector_search = None
+    logger.info("Rust vector_search extension not available, using numpy fallback")
+
 
 @dataclass
 class SearchResult:
@@ -167,9 +173,34 @@ class FAISSVectorStore(VectorStore):
             return self._fallback_search(query_embedding, top_k)
 
     def _fallback_search(self, query_embedding: List[float], top_k: int) -> List[SearchResult]:
-        query_array = np.array(query_embedding)
         results = []
 
+        if _rust_vector_search is not None:
+            ids, embeddings = [], []
+            for id_str, meta in self._metadata.items():
+                embedding = meta.get("embedding", [])
+                if not embedding:
+                    continue
+                ids.append(id_str)
+                embeddings.append([float(x) for x in embedding])
+
+            scored = _rust_vector_search.brute_force_search(
+                [float(x) for x in query_embedding], ids, embeddings, top_k
+            )
+
+            for id_str, similarity in scored:
+                meta = self._metadata[id_str]
+                results.append(SearchResult(
+                    id=id_str,
+                    text=meta.get("text", ""),
+                    similarity_score=float(max(0, similarity)),
+                    metadata=meta.get("metadata", {}),
+                    retrieved_at=datetime.now()
+                ))
+
+            return results
+
+        query_array = np.array(query_embedding)
         similarities = []
         for id_str, meta in self._metadata.items():
             embedding = np.array(meta.get("embedding", []))
@@ -265,6 +296,32 @@ class InMemoryVectorStore(VectorStore):
         try:
             if not self._storage:
                 return []
+
+            if _rust_vector_search is not None:
+                ids, embeddings = [], []
+                for id_str, item in self._storage.items():
+                    embedding = item.get("embedding", [])
+                    if not embedding:
+                        continue
+                    ids.append(id_str)
+                    embeddings.append([float(x) for x in embedding])
+
+                scored = _rust_vector_search.brute_force_search(
+                    [float(x) for x in query_embedding], ids, embeddings, top_k
+                )
+
+                results = []
+                for id_str, similarity in scored:
+                    item = self._storage[id_str]
+                    results.append(SearchResult(
+                        id=id_str,
+                        text=item.get("text", ""),
+                        similarity_score=float(max(0, similarity)),
+                        metadata=item.get("metadata", {}),
+                        retrieved_at=datetime.now()
+                    ))
+
+                return results
 
             query_array = np.array(query_embedding)
             similarities = []
