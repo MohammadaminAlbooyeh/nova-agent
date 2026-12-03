@@ -22,6 +22,26 @@ This installs the `vector_search` module into the currently active Python
 environment (venv). Re-run `maturin develop --release` after any change to
 `src/lib.rs`.
 
+### Python 3.14+
+
+The pinned `pyo3` version (0.22) only officially supports Python up to 3.13.
+On a newer interpreter (3.14, 3.15, ...) the build fails with:
+
+```
+error: the configured Python interpreter version (3.1x) is newer than PyO3's
+maximum supported version (3.13)
+```
+
+Build is set with the stable ABI forward-compatibility flag instead of
+bumping `pyo3` (which may lag behind very new CPython releases):
+
+```bash
+PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1 maturin develop --release
+```
+
+This was the exact command used to build and verify this extension against
+Python 3.15.2.
+
 ## What it does
 
 `brute_force_search(query, ids, embeddings, top_k)` computes cosine similarity
