@@ -9,3 +9,4 @@ tests
 .idea
 .vscode
 .DS_Store
+rust_ext/*/target

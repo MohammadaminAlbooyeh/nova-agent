@@ -35,6 +35,7 @@ An AI Agent system built on the Model Context Protocol (MCP). This project demon
 
 Be aware of these gaps before treating this as "production-ready" or exposing it to untrusted input:
 
+- **`calculator` is evaluated by a Rust parser** ([rust_ext/calculator](rust_ext/calculator)) that only understands arithmetic; it never calls Python's `eval()`.
 - **`code_executor` runs in a separate, resource-limited subprocess (CPU/memory limits, hard-killed on timeout) with restricted builtins** (no `open`/`exec`/`eval`/`compile`/`__import__`, so ordinary `import` statements fail). This contains the blast radius of a sandbox escape, but it is still **not a real sandbox**: there's no container, no network isolation, and a sufficiently creative payload can still reach OS primitives via object introspection (a well-known limitation of pure-Python restricted-builtins sandboxes). It remains disabled by default via agent policy (`forbidden_tools`); only enable it if you understand the residual risk.
 - **`database_tools` (`sql_executor`, `db_writer`, `db_reader`) use string-built SQL for table/column names** (values are still bound as parameters). Table/column names are validated against a strict identifier pattern (`mcp_server/utils/validators.py:validate_identifier`), raw query/WHERE-clause strings are rejected if they contain a schema-altering keyword (`DROP`, `TRUNCATE`, `ALTER`, `CREATE`, `GRANT`, `REVOKE`), a stacked statement (`;`), or a comment marker (`--`, `/*`), and all three tools refuse to touch tables that hold credentials/auth state (`oauth_tokens`, `oauth_client_credentials`, `sessions`). This meaningfully reduces injection and data-exposure risk but is still a filter, not a real SQL sandbox, parser, or per-row permission system — and all three are disabled by default via agent policy.
 - **`file_manager`/`file_reader`/`file_writer` support an opt-in workspace restriction.** Set `MCP_WORKSPACE_DIR` to a directory to confine these tools to it (path-containment via `mcp_server/utils/validators.py:validate_file_path`, not a full OS-level sandbox). Unset by default, matching prior behavior.
@@ -43,7 +44,7 @@ Be aware of these gaps before treating this as "production-ready" or exposing it
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Python 3.10+ and Node.js 22+ (for running directly), **or** Docker and Docker Compose
+- Python 3.11+, Node.js 22+ and Rust (for running directly), **or** Docker and Docker Compose
 - An API key from an LLM provider. **For a free API key, use [Groq](https://console.groq.com)** - no credit card required. OpenAI/Claude/local (Ollama) also work, but aren't free. You can add the key later from the frontend's Connections page instead of `.env`.
 
 ### Option 1: Docker (lightweight local mode, no Postgres/Redis required)
@@ -65,6 +66,7 @@ cp .env.example .env
 # Backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+pip install ./rust_ext/calculator  # Rust extension used by the calculator tool
 uvicorn backend.main:app --host 0.0.0.0 --port 8001 &
 
 # Frontend (separate terminal)

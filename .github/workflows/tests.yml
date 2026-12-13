@@ -13,5 +13,9 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
+      - name: Build Rust calculator extension
+        run: pip install ./rust_ext/calculator
+      - name: Run Rust tests
+        run: cargo test --manifest-path rust_ext/calculator/Cargo.toml
       - name: Run tests
         run: pytest tests/ -v

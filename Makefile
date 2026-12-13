@@ -2,6 +2,7 @@
 
 install:
 	pip install -r requirements.txt
+	pip install ./rust_ext/calculator
 
 dev:
 	docker-compose up
