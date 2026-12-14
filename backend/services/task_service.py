@@ -1,4 +1,5 @@
 
+import json
 from datetime import datetime
 from backend.models.database import get_session, close_session
 from backend.models.task import TaskModel
@@ -9,13 +10,41 @@ from backend.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
+# Upper bound on staleness if the database is changed outside this service.
+CACHE_TTL_SECONDS = 60
+LIST_CACHE_KEY = "tasks:list"
+
+
+def _task_to_dict(task: TaskModel) -> dict:
+    return {
+        "id": task.id,
+        "title": task.title,
+        "description": task.description,
+        "priority": task.priority,
+        "status": task.status,
+        "created_at": task.created_at,
+        "updated_at": task.updated_at,
+    }
+
+
+def _read_cache(key: str):
+    cached = get_redis_client().get(key)
+    if cached:
+        try:
+            return json.loads(cached)
+        except ValueError:
+            logger.warning(f"Ignoring unreadable cache entry: {key}")
+    return None
+
+
+def _write_cache(key: str, value):
+    # default= only has to handle the datetime fields.
+    payload = json.dumps(value, default=datetime.isoformat)
+    get_redis_client().set(key, payload, ex=CACHE_TTL_SECONDS)
+
 
 class TaskService:
     async def create_task(self, task_data) -> dict:
-        redis = get_redis_client()
-        cache_key = f"task:{task_data.title}"
-        if redis.exists(cache_key):
-            return redis.get(cache_key)
         session = get_session()
         try:
             task = TaskModel(
@@ -28,76 +57,37 @@ class TaskService:
             )
             session.add(task)
             session.commit()
-            result = {
-                "id": task.id,
-                "title": task.title,
-                "description": task.description,
-                "priority": task.priority,
-                "status": task.status,
-                "created_at": task.created_at,
-                "updated_at": task.updated_at,
-            }
-            redis.set(cache_key, str(result))
+            result = _task_to_dict(task)
+            self._invalidate_cache()
             logger.info(f"Created task: {task.id}")
             return result
         finally:
             close_session(session)
 
     async def list_tasks(self) -> list:
-        redis = get_redis_client()
-        cache_key = "tasks:list"
-        cached = redis.get(cache_key)
-        if cached:
-            import json
-            try:
-                return json.loads(cached)
-            except Exception:
-                pass
+        cached = _read_cache(LIST_CACHE_KEY)
+        if cached is not None:
+            return cached
         session = get_session()
         try:
-            tasks = session.query(TaskModel).all()
-            result = [
-                {
-                    "id": t.id,
-                    "title": t.title,
-                    "description": t.description,
-                    "priority": t.priority,
-                    "status": t.status,
-                    "created_at": t.created_at,
-                    "updated_at": t.updated_at,
-                }
-                for t in tasks
-            ]
-            redis.set(cache_key, str(result))
+            result = [_task_to_dict(t) for t in session.query(TaskModel).all()]
+            _write_cache(LIST_CACHE_KEY, result)
             return result
         finally:
             close_session(session)
 
     async def get_task(self, task_id: str) -> dict:
-        redis = get_redis_client()
         cache_key = f"task:{task_id}"
-        cached = redis.get(cache_key)
-        if cached:
-            import json
-            try:
-                return json.loads(cached)
-            except Exception:
-                pass
+        cached = _read_cache(cache_key)
+        if cached is not None:
+            return cached
         session = get_session()
         try:
             task = session.query(TaskModel).filter(TaskModel.id == task_id).first()
             if not task:
                 return None
-            result = {
-                "id": task.id,
-                "title": task.title,
-                "description": task.description,
-                "priority": task.priority,
-                "status": task.status,
-                "created_at": task.created_at,
-                "updated_at": task.updated_at,
-            }
-            redis.set(cache_key, str(result))
+            result = _task_to_dict(task)
+            _write_cache(cache_key, result)
             return result
         finally:
             close_session(session)
@@ -143,4 +133,4 @@ class TaskService:
 
     def _invalidate_cache(self):
         redis = get_redis_client()
-        redis.delete("tasks:list")
+        redis.delete(LIST_CACHE_KEY)
