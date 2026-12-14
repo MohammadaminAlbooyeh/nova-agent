@@ -2,6 +2,7 @@ import os
 import pytest
 import pytest_asyncio
 import asyncio
+from cryptography.fernet import Fernet
 from backend.models.database import init_db
 
 
@@ -13,6 +14,12 @@ def dummy_llm_api_keys():
     os.environ.setdefault("OPENAI_API_KEY", "test-openai-key")
     os.environ.setdefault("ANTHROPIC_API_KEY", "test-anthropic-key")
     os.environ.setdefault("GROQ_API_KEY", "test-groq-key")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def dummy_encryption_key():
+    """Provide a throwaway key for tests that encrypt OAuth tokens."""
+    os.environ.setdefault("ENCRYPTION_KEY", Fernet.generate_key().decode())
 
 
 def pytest_configure(config):

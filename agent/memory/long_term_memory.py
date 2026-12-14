@@ -186,11 +186,11 @@ class LongTermMemory:
             for mem in uploads[:limit]
         ]
 
-    def clear(self):
+    async def clear(self):
         self._storage.clear()
         if self.vector_store:
             try:
-                self.vector_store.clear()
+                await self.vector_store.clear()
             except Exception as e:
                 logger.error(f"Failed to clear vector store: {e}")
         self._save()

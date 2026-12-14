@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from agent.memory.long_term_memory import LongTermMemory
 from agent.memory.vector_store import InMemoryVectorStore, PersistentVectorStore
 
 
@@ -67,3 +68,14 @@ async def test_loads_data_written_by_faiss_store(tmp_path):
 
     results = await PersistentVectorStore(index_path=path, dimension=2).search([1.0, 0.0])
     assert [(r.id, r.similarity_score) for r in results] == [("east", 1.0)]
+
+
+@pytest.mark.asyncio
+async def test_long_term_memory_clear_empties_vector_store(tmp_path):
+    store = InMemoryVectorStore(dimension=2)
+    await fill(store)
+    memory = LongTermMemory(storage_path=str(tmp_path / "memory.json"), vector_store=store)
+
+    await memory.clear()
+
+    assert store.size() == 0
