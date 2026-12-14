@@ -3,7 +3,7 @@ from agent.memory.long_term_memory import LongTermMemory
 from agent.memory.conversation_history import ConversationHistory
 from agent.memory.context_window import ContextWindow
 from agent.memory.embedding_service import EmbeddingService
-from agent.memory.vector_store import FAISSVectorStore, InMemoryVectorStore
+from agent.memory.vector_store import PersistentVectorStore, InMemoryVectorStore
 from agent.utils.logger import get_logger
 from typing import List, Tuple, Optional
 
@@ -11,7 +11,7 @@ logger = get_logger(__name__)
 
 
 class MemoryManager:
-    def __init__(self, use_semantic: bool = True, embedding_provider: str = "local", vector_store_type: str = "faiss", storage_path: str = "memory_store.json"):
+    def __init__(self, use_semantic: bool = True, embedding_provider: str = "local", vector_store_type: str = "persistent", storage_path: str = "memory_store.json"):
         self.short_term = ShortTermMemory()
 
         embedding_service = None
@@ -20,8 +20,8 @@ class MemoryManager:
         if use_semantic:
             try:
                 embedding_service = EmbeddingService(provider=embedding_provider, use_cache=True)
-                if vector_store_type == "faiss":
-                    vector_store = FAISSVectorStore(dimension=embedding_service.get_dimension())
+                if vector_store_type == "persistent":
+                    vector_store = PersistentVectorStore(dimension=embedding_service.get_dimension())
                 else:
                     vector_store = InMemoryVectorStore(dimension=embedding_service.get_dimension())
                 logger.info(f"Semantic memory enabled with {embedding_provider} embeddings")

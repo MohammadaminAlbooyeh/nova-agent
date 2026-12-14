@@ -66,7 +66,7 @@ cp .env.example .env
 # Backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pip install ./rust_ext/calculator  # Rust extension used by the calculator tool
+pip install ./rust_ext/calculator ./rust_ext/vector_search  # Rust extensions: calculator tool and semantic memory
 uvicorn backend.main:app --host 0.0.0.0 --port 8001 &
 
 # Frontend (separate terminal)

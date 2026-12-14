@@ -1,47 +1,51 @@
-use pyo3::prelude::*;
-use rayon::prelude::*;
+//! Python bindings for the vector index.
 
-fn cosine_similarity(a: &[f32], b: &[f32]) -> f32 {
-    let mut dot = 0.0f32;
-    let mut norm_a = 0.0f32;
-    let mut norm_b = 0.0f32;
-    for i in 0..a.len().min(b.len()) {
-        dot += a[i] * b[i];
-        norm_a += a[i] * a[i];
-        norm_b += b[i] * b[i];
-    }
-    dot / (norm_a.sqrt() * norm_b.sqrt() + 1e-8)
+mod index;
+
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
+
+#[pyclass]
+struct VectorIndex {
+    inner: index::Index,
 }
 
-/// Brute-force cosine-similarity search over a set of (id, embedding) pairs.
-/// Returns the top_k (id, similarity) pairs sorted by similarity descending.
-#[pyfunction]
-fn brute_force_search(
-    query: Vec<f32>,
-    ids: Vec<String>,
-    embeddings: Vec<Vec<f32>>,
-    top_k: usize,
-) -> PyResult<Vec<(String, f32)>> {
-    if ids.len() != embeddings.len() {
-        return Err(pyo3::exceptions::PyValueError::new_err(
-            "ids and embeddings must have the same length",
-        ));
+#[pymethods]
+impl VectorIndex {
+    #[new]
+    fn new(dimension: usize) -> PyResult<Self> {
+        let inner = index::Index::new(dimension).map_err(PyValueError::new_err)?;
+        Ok(Self { inner })
     }
 
-    let mut scored: Vec<(String, f32)> = ids
-        .into_par_iter()
-        .zip(embeddings.into_par_iter())
-        .filter(|(_, emb)| !emb.is_empty())
-        .map(|(id, emb)| (id, cosine_similarity(&query, &emb)))
-        .collect();
+    fn upsert(&mut self, id: String, vector: Vec<f32>) -> PyResult<()> {
+        self.inner.upsert(id, vector).map_err(PyValueError::new_err)
+    }
 
-    scored.sort_unstable_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-    scored.truncate(top_k);
-    Ok(scored)
+    fn remove(&mut self, id: &str) -> bool {
+        self.inner.remove(id)
+    }
+
+    fn clear(&mut self) {
+        self.inner.clear();
+    }
+
+    /// Search with the GIL released.
+    fn search(&self, py: Python<'_>, query: Vec<f32>, top_k: usize) -> PyResult<Vec<(String, f32)>> {
+        py.detach(|| self.inner.search(query, top_k))
+            .map_err(PyValueError::new_err)
+    }
+
+    fn __len__(&self) -> usize {
+        self.inner.len()
+    }
+
+    fn __contains__(&self, id: &str) -> bool {
+        self.inner.contains(id)
+    }
 }
 
 #[pymodule]
 fn vector_search(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(brute_force_search, m)?)?;
-    Ok(())
+    m.add_class::<VectorIndex>()
 }

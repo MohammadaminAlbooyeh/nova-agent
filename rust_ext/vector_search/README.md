@@ -1,51 +1,42 @@
 # vector_search (Rust extension)
 
-Drop-in accelerator for the brute-force cosine-similarity fallback used by
-`agent/memory/vector_store.py` when FAISS is not available (or as the only
-backend for `InMemoryVectorStore`).
-
-`agent/memory/vector_store.py` tries `import vector_search` and transparently
-falls back to the original numpy implementation if the extension isn't built,
-so building this is optional.
+Exact cosine-similarity index used by the vector stores in
+`agent/memory/vector_store.py`. The extension is required to run the agent.
 
 ## Build
 
-Requires Rust (https://rustup.rs) and `maturin`:
+Requires Rust (https://rustup.rs):
 
 ```bash
-pip install maturin
-cd rust_ext/vector_search
-maturin develop --release
+pip install ./rust_ext/vector_search
 ```
 
-This installs the `vector_search` module into the currently active Python
-environment (venv). Re-run `maturin develop --release` after any change to
-`src/lib.rs`.
+Re-run the command after any change under `src/`.
 
-### Python 3.14+
-
-The pinned `pyo3` version (0.22) only officially supports Python up to 3.13.
-On a newer interpreter (3.14, 3.15, ...) the build fails with:
-
-```
-error: the configured Python interpreter version (3.1x) is newer than PyO3's
-maximum supported version (3.13)
-```
-
-Build is set with the stable ABI forward-compatibility flag instead of
-bumping `pyo3` (which may lag behind very new CPython releases):
+## Test
 
 ```bash
-PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1 maturin develop --release
+cargo test --manifest-path rust_ext/vector_search/Cargo.toml
+pytest tests/unit/test_vector_store.py
 ```
 
-This was the exact command used to build and verify this extension against
-Python 3.15.2.
+## API
 
-## What it does
+```python
+index = vector_search.VectorIndex(dimension=384)
+index.upsert("id", vector)        # insert or replace
+index.search(query, top_k=5)      # [(id, similarity), ...], best first
+index.remove("id")                # True if it existed
+index.clear()
+len(index), "id" in index
+```
 
-`brute_force_search(query, ids, embeddings, top_k)` computes cosine similarity
-between `query` and every vector in `embeddings` in parallel (via `rayon`,
-using all CPU cores) and returns the top-k `(id, similarity)` pairs sorted
-descending — functionally identical to the numpy loop it replaces, just not
-bound by Python's GIL for the compute-heavy part.
+Vectors are normalized on insert and kept in Rust, so a search only converts
+the query. Searching runs in parallel (`rayon`) with the GIL released.
+Vectors with the wrong dimension or non-finite values raise `ValueError`.
+
+## Benchmark
+
+```bash
+python scripts/benchmark_vector_search.py
+```
