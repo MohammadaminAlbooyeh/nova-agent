@@ -1,7 +1,11 @@
 import re
+from typing import Optional
 from urllib.parse import urlparse
 
-import sqlparse
+try:
+    import sql_guard
+except ImportError:
+    sql_guard = None
 
 
 def validate_url(url: str) -> bool:
@@ -17,41 +21,45 @@ def validate_email(email: str) -> bool:
     return bool(re.match(pattern, email))
 
 
-FORBIDDEN_SQL_KEYWORDS = ["DROP", "TRUNCATE", "ALTER", "CREATE", "GRANT", "REVOKE"]
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 # Tables the SQL/DB tools must never expose to the agent, even though they
 # live in the same application database as task/session logs: credentials
 # and auth state, not data the agent is meant to read or write for a user.
+# Keep in sync with SENSITIVE_TABLES in rust_ext/sql_guard/src/guard.rs
+# (tests/unit/test_sql_validation.py checks that they match).
 SENSITIVE_TABLES = {"oauth_tokens", "oauth_client_credentials", "sessions"}
+
+_MISSING_EXTENSION = (
+    "the sql_guard extension is not installed (run: pip install ./rust_ext/sql_guard)"
+)
+
+
+def sql_rejection_reason(query: str) -> Optional[str]:
+    """Why a full SQL statement must be rejected, or None if it is allowed.
+
+    The statement is parsed by the Rust `sql_guard` extension: exactly one
+    SELECT/INSERT/UPDATE/DELETE that touches no sensitive table, with no
+    comments or semicolons. Fails closed if the extension is not installed.
+    """
+    if sql_guard is None:
+        return _MISSING_EXTENSION
+    return sql_guard.query_rejection(query)
+
+
+def where_rejection_reason(condition: str) -> Optional[str]:
+    """Why a bare WHERE condition must be rejected, or None if it is allowed."""
+    if sql_guard is None:
+        return _MISSING_EXTENSION
+    return sql_guard.where_rejection(condition)
 
 
 def validate_sql_query(query: str) -> bool:
-    """Tokenize the query so keyword/table checks only look at actual SQL
-    tokens, not at text that happens to appear inside a string literal
-    (e.g. WHERE name = 'sessions_backup' must not be rejected, while
-    SELECT * FROM sessions must be).
-    """
-    statements = sqlparse.parse(query)
-    # More than one statement means a stacked statement (e.g. "...; DROP ...").
-    if len(statements) != 1:
-        return False
+    return sql_rejection_reason(query) is None
 
-    tokens = list(statements[0].flatten())
-    for token in tokens:
-        if token.ttype in (sqlparse.tokens.Comment.Single, sqlparse.tokens.Comment.Multiline):
-            return False
-        if token.ttype is sqlparse.tokens.Punctuation and token.value == ";":
-            return False
 
-        value_upper = token.value.upper()
-        if token.ttype in (sqlparse.tokens.Keyword, sqlparse.tokens.Keyword.DDL, sqlparse.tokens.DDL):
-            if value_upper in FORBIDDEN_SQL_KEYWORDS:
-                return False
-        if token.ttype is sqlparse.tokens.Name and value_upper.lower() in SENSITIVE_TABLES:
-            return False
-
-    return True
+def validate_where_clause(condition: str) -> bool:
+    return where_rejection_reason(condition) is None
 
 
 def validate_identifier(name: str) -> bool:

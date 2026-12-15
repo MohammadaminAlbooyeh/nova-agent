@@ -1,5 +1,5 @@
 from mcp_server.tools.base_tool import BaseTool
-from mcp_server.utils.validators import validate_identifier, validate_sql_query, validate_table_access
+from mcp_server.utils.validators import validate_identifier, validate_table_access, where_rejection_reason
 
 
 class DBReaderTool(BaseTool):
@@ -24,8 +24,9 @@ class DBReaderTool(BaseTool):
         for column in columns or []:
             if not validate_identifier(column):
                 return f"Rejected: invalid column name '{column}'"
-        if where and not validate_sql_query(where):
-            return "Rejected: WHERE clause contains a forbidden pattern"
+        reason = where_rejection_reason(where) if where else None
+        if reason:
+            return f"Rejected: WHERE clause: {reason}"
 
         from sqlalchemy import text
         from backend.models.database import get_session

@@ -1,5 +1,5 @@
 from mcp_server.tools.base_tool import BaseTool
-from mcp_server.utils.validators import validate_sql_query
+from mcp_server.utils.validators import sql_rejection_reason
 
 
 class SQLExecutorTool(BaseTool):
@@ -17,8 +17,9 @@ class SQLExecutorTool(BaseTool):
         }
 
     async def execute(self, query: str, params: dict = None) -> str:
-        if not validate_sql_query(query):
-            return "Rejected: query contains a forbidden schema-altering keyword"
+        reason = sql_rejection_reason(query)
+        if reason:
+            return f"Rejected: {reason}"
 
         from sqlalchemy import text
         from backend.models.database import get_session

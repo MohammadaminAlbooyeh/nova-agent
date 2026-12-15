@@ -1,0 +1,17 @@
+[package]
+name = "sql_guard"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "sql_guard"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3: a single wheel works on every CPython >= 3.11
+pyo3 = { version = "0.27", features = ["abi3-py311"] }
+# "visitor" lets us walk the AST to find every table a query touches
+sqlparser = { version = "0.59", features = ["visitor"] }
+
+[profile.release]
+lto = true

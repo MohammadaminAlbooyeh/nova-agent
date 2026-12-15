@@ -14,10 +14,11 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: Build Rust extensions
-        run: pip install ./rust_ext/calculator ./rust_ext/vector_search
+        run: pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard
       - name: Run Rust tests
         run: |
           cargo test --manifest-path rust_ext/calculator/Cargo.toml
           cargo test --manifest-path rust_ext/vector_search/Cargo.toml
+          cargo test --manifest-path rust_ext/sql_guard/Cargo.toml
       - name: Run tests
         run: pytest tests/ -v
