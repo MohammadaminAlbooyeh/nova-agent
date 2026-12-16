@@ -29,4 +29,7 @@ class WebhookHandlerTool(BaseTool):
         response = await safe_http.request(
             "POST", url, json=payload, headers={"X-Event-Type": event_type}
         )
-        return f"Webhook sent. Status: {response.status_code}, Response: {response.text[:500]}"
+        return (
+            f"Webhook sent. Status: {response.status_code}, "
+            f"Response: {response.text[:500]}"
+        )

@@ -14,7 +14,7 @@ except ImportError:
 
 _TIMEOUT_SECONDS = 30
 _MAX_RESPONSE_BYTES = 5 * 1024 * 1024
-# web_guard already decompressed the body; httpx must not decode it again.
+# The body arrives decompressed; httpx must not decode it again.
 _STRIPPED_HEADERS = {"content-encoding", "content-length", "transfer-encoding"}
 
 
@@ -25,7 +25,7 @@ async def request(
     params: Optional[dict] = None,
     json=None,
 ) -> httpx.Response:
-    """Send a request, refusing destinations that are not on the public internet.
+    """Send a request, refusing non-public destinations.
 
     Redirects are not followed. Set MCP_ALLOW_PRIVATE_NETWORK=true to allow
     local and private addresses. Fails closed if the extension is missing.
