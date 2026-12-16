@@ -31,13 +31,34 @@ An AI Agent system built on the Model Context Protocol (MCP). This project demon
 - **🛡️ Agent Policy/Constraints** - configurable `max_steps`, `forbidden_tools`, `forbidden_actions`, and `allowed_domains`, enforced in `agent/core/policy.py` and checked on every tool call (not just declared in config)
 - **🪶 Lightweight Local Mode** - `docker-compose.local.yml` runs just the MCP server, backend, and frontend (SQLite + in-process memory, no Postgres/Redis/Prometheus/Grafana required); layer `docker-compose.monitoring.yml` on top if you want Prometheus/Grafana without the full stack, or use the full `docker-compose.yml` directly
 
+## 🦀 What Is Python, What Is Rust
+
+The application is Python. Rust is used for a few focused extensions, built with PyO3 and imported as ordinary Python modules.
+
+| Written in Rust | What it does | Used by |
+|-----------------|--------------|---------|
+| [rust_ext/calculator](rust_ext/calculator) | Parses and evaluates arithmetic without `eval()` | `calculator` tool |
+| [rust_ext/vector_search](rust_ext/vector_search) | Vector index and similarity search | agent semantic memory |
+| [rust_ext/sql_guard](rust_ext/sql_guard) | Validates SQL by parsing it into an AST | `sql_executor`, `db_reader`, `db_writer` |
+| [rust_ext/fs_guard](rust_ext/fs_guard) | Keeps file access inside `MCP_WORKSPACE_DIR` | `file_reader`, `file_writer`, `file_manager` |
+| [rust_ext/web_guard](rust_ext/web_guard) | HTTP client that rejects non-public addresses | `url_fetcher`, `web_scraper`, `http_client`, `rest_caller`, `webhook_handler` |
+
+| Written in Python | Contents |
+|-------------------|----------|
+| [agent/](agent) | Planning, ReAct loop, policy, memory management, LLM clients, MCP client |
+| [mcp_server/](mcp_server) | MCP server and all tool definitions, including `code_executor`, web search, email, database access and code analysis |
+| [backend/](backend) | FastAPI routes, services, database models, Gmail OAuth |
+| [tests/](tests), [scripts/](scripts), [examples/](examples), [config/](config) | Tests, utilities, examples, settings |
+
+The web UI is neither: [frontend-angular/](frontend-angular) is TypeScript, and [frontend/](frontend) holds an earlier React version in JavaScript.
+
 ## ⚠️ Known Security Limitations
 
 Be aware of these gaps before treating this as "production-ready" or exposing it to untrusted input:
 
 - **`calculator` is evaluated by a Rust parser** ([rust_ext/calculator](rust_ext/calculator)) that only understands arithmetic; it never calls Python's `eval()`.
 - **`code_executor` runs in a separate, resource-limited subprocess (CPU/memory limits, hard-killed on timeout) with restricted builtins** (no `open`/`exec`/`eval`/`compile`/`__import__`, so ordinary `import` statements fail). This contains the blast radius of a sandbox escape, but it is still **not a real sandbox**: there's no container, no network isolation, and a sufficiently creative payload can still reach OS primitives via object introspection (a well-known limitation of pure-Python restricted-builtins sandboxes). It remains disabled by default via agent policy (`forbidden_tools`); only enable it if you understand the residual risk.
-- **`database_tools` (`sql_executor`, `db_writer`, `db_reader`) still build SQL as strings for table/column names** (values are still bound as parameters). Table/column names are validated against a strict identifier pattern (`mcp_server/utils/validators.py:validate_identifier`). Full queries and WHERE conditions are parsed into an AST by a Rust extension ([rust_ext/sql_guard](rust_ext/sql_guard)) instead of being keyword-filtered: a query must be exactly one `SELECT`/`INSERT`/`UPDATE`/`DELETE` (so `DROP`, `TRUNCATE`, `ALTER`, `CREATE`, `GRANT`, `REVOKE` and every other statement kind are rejected), with no `;` or comments, and a WHERE condition must be a single expression (so `1=1) UNION SELECT ...` is rejected). Every table a query touches, including subqueries, joins and CTEs, is checked, and all three tools refuse tables that hold credentials/auth state (`oauth_tokens`, `oauth_client_credentials`, `sessions`). Validation fails closed if the extension is not installed. This is much stronger than the previous keyword filter but is still not a per-row permission system, and it does not check that column names inside a WHERE condition are safe to expose — and all three tools are disabled by default via agent policy.
+- **`database_tools` (`sql_executor`, `db_writer`, `db_reader`) still build SQL as strings for table/column names** (values are still bound as parameters). Table/column names are validated against a strict identifier pattern (`mcp_server/utils/validators.py:validate_identifier`). Full queries and WHERE conditions are parsed into an AST by a Rust extension ([rust_ext/sql_guard](rust_ext/sql_guard)) instead of being keyword-filtered: a query must be exactly one `SELECT`/`INSERT`/`UPDATE`/`DELETE` (so `DROP`, `TRUNCATE`, `ALTER`, `CREATE`, `GRANT`, `REVOKE` and every other statement kind are rejected), with no `;` or comments, and a WHERE condition must be a single expression (so `1=1) UNION SELECT ...` is rejected). Every table a query touches, including subqueries, joins and CTEs, is checked, and all three tools refuse tables that hold credentials/auth state (`oauth_tokens`, `oauth_client_credentials`, `sessions`). Validation fails closed if the extension is not installed. This is much stronger than the previous keyword filter but is still not a per-row permission system, and it does not check that column names inside a WHERE condition are safe to expose — and `sql_executor` and `db_writer` are forbidden by the default `AgentPolicy`. **The REST API overrides that default** and forbids only `code_executor` (`backend/api/routes.py`), so set `forbiddenTools` if the API should block the database tools or `file_manager` too.
 - **`file_manager`/`file_reader`/`file_writer` support an opt-in workspace restriction.** Set `MCP_WORKSPACE_DIR` to a directory to confine these tools to it; relative paths are then relative to that directory. It is enforced by a Rust extension ([rust_ext/fs_guard](rust_ext/fs_guard)) that resolves paths while opening them, so `..` and symlinks cannot lead outside, and it fails closed if the extension is not installed. It only covers these three tools and is not an OS-level sandbox. Unset by default, which leaves file access unrestricted.
 - **Network tools only reach public addresses.** `url_fetcher`, `web_scraper`, `http_client`, `rest_caller` and `webhook_handler` send requests through a Rust extension ([rust_ext/web_guard](rust_ext/web_guard)) that rejects loopback, private, link-local (including cloud metadata) and other reserved addresses, checked on the address actually connected to. Redirects are not followed and HTTP proxy variables are ignored. Set `MCP_ALLOW_PRIVATE_NETWORK=true` if the agent has to call local services.
 - The agent's plan-execution loop (`agent/core/executor.py` + `agent/reasoning/react_pattern.py`) now actually invokes MCP tools via the ReAct thought/action/observation loop; previously it only generated text without calling tools.
@@ -255,6 +276,8 @@ mcp_agent_system/
 │   ├── mcp_client/      # MCP protocol client
 │   └── workflows/       # Predefined task workflows
 │
+├── rust_ext/            # Rust extensions (see "What Is Python, What Is Rust")
+│
 ├── backend/             # REST API Layer (FastAPI)
 │   ├── api/             # API endpoints and routes
 │   ├── services/        # Business logic
@@ -266,7 +289,7 @@ mcp_agent_system/
 │   └── public/          # Static assets
 │
 ├── config/              # Configuration Management
-│   └── settings.yaml    # System configuration
+│   └── settings.py      # System configuration
 │
 ├── tests/               # Test Suites
 │   ├── unit/            # Unit tests
@@ -369,9 +392,10 @@ COMPLETE ✓
 
 | Layer | Technology |
 |-------|-----------|
-| **AI/Reasoning** | OpenAI API, Claude, Groq, LangChain |
+| **AI/Reasoning** | OpenAI API, Claude, Groq, local models |
 | **MCP Protocol** | Python MCP SDK |
-| **Backend API** | FastAPI, Python 3.10+ |
+| **Backend API** | FastAPI, Python 3.11+ |
+| **Native extensions** | Rust, PyO3, maturin |
 | **Frontend** | Angular 22 (standalone components, signals), TypeScript, RxJS |
 | **Database** | PostgreSQL (primary), Redis (cache) |
 | **Testing** | Pytest, pytest-asyncio |
@@ -395,20 +419,17 @@ Complete documentation is available in the `docs/` directory:
 ### Basic Agent Interaction
 
 ```python
-from agent.core import Agent
-from config.settings import load_config
+import asyncio
 
-# Initialize agent
-config = load_config()
-agent = Agent(config)
+from agent.core.agent import Agent
 
-# Execute a task
-result = agent.run(
-    task="Search for Python best practices and summarize the top 5",
-    max_steps=10
-)
 
-print(result.output)
+async def main():
+    agent = Agent()
+    print(await agent.run("Search for Python best practices and summarize the top 5"))
+
+
+asyncio.run(main())
 ```
 
 ### Advanced Multi-step Workflow
@@ -457,7 +478,7 @@ See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for:
 
 The system is configured via:
 - **Environment variables** (.env file)
-- **YAML configuration** (config/settings.yaml)
+- **Python settings** (config/settings.py)
 - **Docker Compose** (docker-compose.yml)
 
 See [docs/SERVER_GUIDE.md](docs/SERVER_GUIDE.md) for detailed configuration options.
