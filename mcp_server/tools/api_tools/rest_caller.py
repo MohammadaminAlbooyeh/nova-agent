@@ -10,16 +10,32 @@ class RESTCallerTool(BaseTool):
         self.input_schema = {
             "type": "object",
             "properties": {
-                "endpoint": {"type": "string", "description": "API endpoint URL"},
-                "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]},
+                "endpoint": {
+                    "type": "string",
+                    "description": "API endpoint URL",
+                },
+                "method": {
+                    "type": "string",
+                    "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"],
+                },
                 "headers": {"type": "object", "description": "Custom headers"},
-                "params": {"type": "object", "description": "Query parameters"},
+                "params": {
+                    "type": "object",
+                    "description": "Query parameters",
+                },
                 "data": {"type": "object", "description": "Request payload"},
             },
             "required": ["endpoint"],
         }
 
-    async def execute(self, endpoint: str, method: str = "GET", headers: dict = None, params: dict = None, data: dict = None) -> str:
+    async def execute(
+        self,
+        endpoint: str,
+        method: str = "GET",
+        headers: dict = None,
+        params: dict = None,
+        data: dict = None,
+    ) -> str:
         response = await safe_http.request(
             method, endpoint, headers=headers, params=params, json=data
         )

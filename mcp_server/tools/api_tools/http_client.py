@@ -11,13 +11,27 @@ class HTTPClientTool(BaseTool):
             "type": "object",
             "properties": {
                 "url": {"type": "string", "description": "Request URL"},
-                "method": {"type": "string", "enum": ["GET", "POST", "PUT", "DELETE"]},
-                "headers": {"type": "object", "description": "Request headers"},
+                "method": {
+                    "type": "string",
+                    "enum": ["GET", "POST", "PUT", "DELETE"],
+                },
+                "headers": {
+                    "type": "object",
+                    "description": "Request headers",
+                },
                 "body": {"type": "object", "description": "Request body"},
             },
             "required": ["url"],
         }
 
-    async def execute(self, url: str, method: str = "GET", headers: dict = None, body: dict = None) -> str:
-        response = await safe_http.request(method, url, headers=headers, json=body)
+    async def execute(
+        self,
+        url: str,
+        method: str = "GET",
+        headers: dict = None,
+        body: dict = None,
+    ) -> str:
+        response = await safe_http.request(
+            method, url, headers=headers, json=body
+        )
         return f"Status: {response.status_code}\nBody: {response.text[:2000]}"

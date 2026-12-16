@@ -11,12 +11,22 @@ class WebhookHandlerTool(BaseTool):
             "type": "object",
             "properties": {
                 "url": {"type": "string", "description": "Webhook URL"},
-                "payload": {"type": "object", "description": "Webhook payload"},
-                "event_type": {"type": "string", "description": "Event type header"},
+                "payload": {
+                    "type": "object",
+                    "description": "Webhook payload",
+                },
+                "event_type": {
+                    "type": "string",
+                    "description": "Event type header",
+                },
             },
             "required": ["url", "payload"],
         }
 
-    async def execute(self, url: str, payload: dict, event_type: str = "webhook") -> str:
-        response = await safe_http.request("POST", url, json=payload, headers={"X-Event-Type": event_type})
+    async def execute(
+        self, url: str, payload: dict, event_type: str = "webhook"
+    ) -> str:
+        response = await safe_http.request(
+            "POST", url, json=payload, headers={"X-Event-Type": event_type}
+        )
         return f"Webhook sent. Status: {response.status_code}, Response: {response.text[:500]}"

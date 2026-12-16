@@ -7,12 +7,17 @@ class FileReaderTool(BaseTool):
     def __init__(self):
         super().__init__()
         self.name = "file_reader"
-        self.description = "Read files in various formats (PDF, TXT, CSV, DOCX)"
+        self.description = (
+            "Read files in various formats (PDF, TXT, CSV, DOCX)"
+        )
         self.input_schema = {
             "type": "object",
             "properties": {
                 "path": {"type": "string", "description": "File path"},
-                "format": {"type": "string", "enum": ["txt", "pdf", "csv", "docx"]},
+                "format": {
+                    "type": "string",
+                    "enum": ["txt", "pdf", "csv", "docx"],
+                },
             },
             "required": ["path"],
         }
@@ -32,11 +37,16 @@ class FileReaderTool(BaseTool):
                 return io.TextIOWrapper(source).read()
             elif format == "csv":
                 import pandas as pd
+
                 return pd.read_csv(source).to_string()
             elif format == "pdf":
                 from pypdf import PdfReader
-                return "\n".join(page.extract_text() for page in PdfReader(source).pages)
+
+                return "\n".join(
+                    page.extract_text() for page in PdfReader(source).pages
+                )
             elif format == "docx":
                 from docx import Document
+
                 return "\n".join(p.text for p in Document(source).paragraphs)
             return "Unsupported format"

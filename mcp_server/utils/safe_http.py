@@ -1,4 +1,4 @@
-"""HTTP requests to agent-chosen URLs, made by the Rust `web_guard` extension."""
+"""HTTP requests to agent-chosen URLs, sent by the Rust `web_guard` crate."""
 
 import asyncio
 import json as jsonlib
@@ -14,7 +14,7 @@ except ImportError:
 
 _TIMEOUT_SECONDS = 30
 _MAX_RESPONSE_BYTES = 5 * 1024 * 1024
-# The body is already decompressed by web_guard, so httpx must not decode it again.
+# web_guard already decompressed the body; httpx must not decode it again.
 _STRIPPED_HEADERS = {"content-encoding", "content-length", "transfer-encoding"}
 
 
@@ -32,7 +32,8 @@ async def request(
     """
     if web_guard is None:
         raise RuntimeError(
-            "the web_guard extension is not installed (run: pip install ./rust_ext/web_guard)"
+            "the web_guard extension is not installed "
+            "(run: pip install ./rust_ext/web_guard)"
         )
 
     if params:
@@ -44,7 +45,9 @@ async def request(
         if not any(k.lower() == "content-type" for k in send_headers):
             send_headers["Content-Type"] = "application/json"
 
-    allow_private = os.getenv("MCP_ALLOW_PRIVATE_NETWORK", "").lower() == "true"
+    allow_private = (
+        os.getenv("MCP_ALLOW_PRIVATE_NETWORK", "").lower() == "true"
+    )
     status, response_headers, content = await asyncio.to_thread(
         web_guard.request,
         method,
@@ -57,6 +60,10 @@ async def request(
     )
     return httpx.Response(
         status,
-        headers=[(k, v) for k, v in response_headers if k.lower() not in _STRIPPED_HEADERS],
+        headers=[
+            (k, v)
+            for k, v in response_headers
+            if k.lower() not in _STRIPPED_HEADERS
+        ],
         content=content,
     )

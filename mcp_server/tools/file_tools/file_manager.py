@@ -8,7 +8,9 @@ class FileManagerTool(BaseTool):
     def __init__(self):
         super().__init__()
         self.name = "file_manager"
-        self.description = "Manage files and directories (copy, move, delete, list)"
+        self.description = (
+            "Manage files and directories (copy, move, delete, list)"
+        )
         self.input_schema = {
             "type": "object",
             "properties": {
@@ -18,19 +20,28 @@ class FileManagerTool(BaseTool):
                     "description": "Action to perform",
                 },
                 "source": {"type": "string", "description": "Source path"},
-                "destination": {"type": "string", "description": "Destination path (for copy/move)"},
+                "destination": {
+                    "type": "string",
+                    "description": "Destination path (for copy/move)",
+                },
             },
             "required": ["action", "source"],
         }
 
-    async def execute(self, action: str, source: str, destination: str = None) -> str:
+    async def execute(
+        self, action: str, source: str, destination: str = None
+    ) -> str:
         if action in ("copy", "move") and not destination:
             return f"Action '{action}' needs a destination"
 
         root = workspace_dir()
         try:
             if action == "list":
-                items = guard().list_dir(root, source) if root else os.listdir(source)
+                items = (
+                    guard().list_dir(root, source)
+                    if root
+                    else os.listdir(source)
+                )
                 return "\n".join(items)
             elif action == "copy":
                 if root:

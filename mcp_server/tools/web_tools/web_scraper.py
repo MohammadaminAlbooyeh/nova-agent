@@ -11,14 +11,20 @@ class WebScraperTool(BaseTool):
             "type": "object",
             "properties": {
                 "url": {"type": "string", "description": "URL to scrape"},
-                "selectors": {"type": "string", "description": "CSS selectors to extract"},
+                "selectors": {
+                    "type": "string",
+                    "description": "CSS selectors to extract",
+                },
             },
             "required": ["url"],
         }
 
     async def execute(self, url: str, selectors: str = None) -> str:
         from bs4 import BeautifulSoup
-        response = await safe_http.request("GET", url, headers={"User-Agent": "Mozilla/5.0"})
+
+        response = await safe_http.request(
+            "GET", url, headers={"User-Agent": "Mozilla/5.0"}
+        )
         soup = BeautifulSoup(response.text, "html.parser")
         if selectors:
             elements = soup.select(selectors)

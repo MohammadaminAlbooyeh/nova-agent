@@ -11,7 +11,10 @@ class URLFetcherTool(BaseTool):
             "type": "object",
             "properties": {
                 "url": {"type": "string", "description": "URL to fetch"},
-                "format": {"type": "string", "description": "Response format: text, json, html"},
+                "format": {
+                    "type": "string",
+                    "description": "Response format: text, json, html",
+                },
             },
             "required": ["url"],
         }
