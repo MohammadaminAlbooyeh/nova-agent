@@ -1,4 +1,5 @@
 from mcp_server.tools.base_tool import BaseTool
+from mcp_server.utils import safe_http
 
 
 class URLFetcherTool(BaseTool):
@@ -16,9 +17,7 @@ class URLFetcherTool(BaseTool):
         }
 
     async def execute(self, url: str, format: str = "text") -> str:
-        import httpx
-        async with httpx.AsyncClient() as client:
-            response = await client.get(url)
-            if format == "json":
-                return response.text
-            return response.text[:3000]
+        response = await safe_http.request("GET", url)
+        if format == "json":
+            return response.text
+        return response.text[:3000]

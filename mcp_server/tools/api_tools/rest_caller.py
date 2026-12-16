@@ -1,4 +1,5 @@
 from mcp_server.tools.base_tool import BaseTool
+from mcp_server.utils import safe_http
 
 
 class RESTCallerTool(BaseTool):
@@ -19,7 +20,7 @@ class RESTCallerTool(BaseTool):
         }
 
     async def execute(self, endpoint: str, method: str = "GET", headers: dict = None, params: dict = None, data: dict = None) -> str:
-        import httpx
-        async with httpx.AsyncClient() as client:
-            response = await client.request(method, endpoint, headers=headers, params=params, json=data)
-            return f"[{response.status_code}] {response.text[:2000]}"
+        response = await safe_http.request(
+            method, endpoint, headers=headers, params=params, json=data
+        )
+        return f"[{response.status_code}] {response.text[:2000]}"

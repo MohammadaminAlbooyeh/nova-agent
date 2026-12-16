@@ -1,7 +1,7 @@
 import os
 import shutil
 from mcp_server.tools.base_tool import BaseTool
-from mcp_server.utils.validators import validate_file_path
+from mcp_server.utils.workspace import guard, workspace_dir
 
 
 class FileManagerTool(BaseTool):
@@ -24,28 +24,40 @@ class FileManagerTool(BaseTool):
         }
 
     async def execute(self, action: str, source: str, destination: str = None) -> str:
-        workspace_dir = os.getenv("MCP_WORKSPACE_DIR")
-        if workspace_dir:
-            for path in (source, destination):
-                if path and not validate_file_path(path, base_dir=workspace_dir):
-                    return f"Rejected: path '{path}' is outside the allowed workspace directory"
+        if action in ("copy", "move") and not destination:
+            return f"Action '{action}' needs a destination"
 
-        if action == "list":
-            items = os.listdir(source)
-            return "\n".join(items)
-        elif action == "copy":
-            shutil.copy2(source, destination)
-            return f"Copied {source} to {destination}"
-        elif action == "move":
-            shutil.move(source, destination)
-            return f"Moved {source} to {destination}"
-        elif action == "delete":
-            if os.path.isdir(source):
-                shutil.rmtree(source)
-            else:
-                os.remove(source)
-            return f"Deleted {source}"
-        elif action == "mkdir":
-            os.makedirs(source, exist_ok=True)
-            return f"Created directory {source}"
+        root = workspace_dir()
+        try:
+            if action == "list":
+                items = guard().list_dir(root, source) if root else os.listdir(source)
+                return "\n".join(items)
+            elif action == "copy":
+                if root:
+                    guard().copy(root, source, destination)
+                else:
+                    shutil.copy2(source, destination)
+                return f"Copied {source} to {destination}"
+            elif action == "move":
+                if root:
+                    guard().rename(root, source, destination)
+                else:
+                    shutil.move(source, destination)
+                return f"Moved {source} to {destination}"
+            elif action == "delete":
+                if root:
+                    guard().remove(root, source)
+                elif os.path.isdir(source):
+                    shutil.rmtree(source)
+                else:
+                    os.remove(source)
+                return f"Deleted {source}"
+            elif action == "mkdir":
+                if root:
+                    guard().mkdir(root, source)
+                else:
+                    os.makedirs(source, exist_ok=True)
+                return f"Created directory {source}"
+        except PermissionError as e:
+            return f"Rejected: cannot {action} '{source}': {e}"
         return f"Unknown action: {action}"

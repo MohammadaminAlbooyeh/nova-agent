@@ -1,4 +1,5 @@
 from mcp_server.tools.base_tool import BaseTool
+from mcp_server.utils import safe_http
 
 
 class WebScraperTool(BaseTool):
@@ -16,12 +17,10 @@ class WebScraperTool(BaseTool):
         }
 
     async def execute(self, url: str, selectors: str = None) -> str:
-        import httpx
         from bs4 import BeautifulSoup
-        async with httpx.AsyncClient() as client:
-            response = await client.get(url, headers={"User-Agent": "Mozilla/5.0"})
-            soup = BeautifulSoup(response.text, "html.parser")
-            if selectors:
-                elements = soup.select(selectors)
-                return "\n".join(el.get_text(strip=True) for el in elements)
-            return soup.get_text(strip=True)[:3000]
+        response = await safe_http.request("GET", url, headers={"User-Agent": "Mozilla/5.0"})
+        soup = BeautifulSoup(response.text, "html.parser")
+        if selectors:
+            elements = soup.select(selectors)
+            return "\n".join(el.get_text(strip=True) for el in elements)
+        return soup.get_text(strip=True)[:3000]

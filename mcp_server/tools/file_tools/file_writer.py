@@ -1,6 +1,5 @@
-import os
 from mcp_server.tools.base_tool import BaseTool
-from mcp_server.utils.validators import validate_file_path
+from mcp_server.utils.workspace import guard, workspace_dir
 
 
 class FileWriterTool(BaseTool):
@@ -19,11 +18,13 @@ class FileWriterTool(BaseTool):
         }
 
     async def execute(self, path: str, content: str, mode: str = "write") -> str:
-        workspace_dir = os.getenv("MCP_WORKSPACE_DIR")
-        if workspace_dir and not validate_file_path(path, base_dir=workspace_dir):
-            return f"Rejected: path '{path}' is outside the allowed workspace directory"
-
-        file_mode = "w" if mode == "write" else "a"
-        with open(path, file_mode) as f:
-            f.write(content)
+        root = workspace_dir()
+        if root:
+            try:
+                guard().write(root, path, content.encode("utf-8"), mode != "write")
+            except PermissionError as e:
+                return f"Rejected: cannot write '{path}': {e}"
+        else:
+            with open(path, "w" if mode == "write" else "a") as f:
+                f.write(content)
         return f"Successfully wrote {len(content)} characters to {path}"

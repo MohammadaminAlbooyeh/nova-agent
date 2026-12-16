@@ -1,4 +1,5 @@
 from mcp_server.tools.base_tool import BaseTool
+from mcp_server.utils import safe_http
 
 
 class HTTPClientTool(BaseTool):
@@ -18,7 +19,5 @@ class HTTPClientTool(BaseTool):
         }
 
     async def execute(self, url: str, method: str = "GET", headers: dict = None, body: dict = None) -> str:
-        import httpx
-        async with httpx.AsyncClient() as client:
-            response = await client.request(method, url, headers=headers, json=body)
-            return f"Status: {response.status_code}\nBody: {response.text[:2000]}"
+        response = await safe_http.request(method, url, headers=headers, json=body)
+        return f"Status: {response.status_code}\nBody: {response.text[:2000]}"

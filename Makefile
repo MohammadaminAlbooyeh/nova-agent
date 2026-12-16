@@ -2,7 +2,7 @@
 
 install:
 	pip install -r requirements.txt
-	pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard
+	pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard
 
 dev:
 	docker-compose up

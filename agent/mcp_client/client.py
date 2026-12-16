@@ -24,8 +24,17 @@ class MCPClient:
         if transport == "stdio":
             from mcp.client.stdio import stdio_client
             from mcp import ClientSession, StdioServerParameters
+            from mcp.client.stdio import get_default_environment
+            import os
             import sys
-            params = StdioServerParameters(command=command or sys.executable, args=["-m", "mcp_server.server"])
+            # The SDK only passes a few variables (PATH, HOME, ...) to the server.
+            # Add the MCP_* settings, or restrictions such as MCP_WORKSPACE_DIR
+            # set in the backend's environment would be silently ignored.
+            env = get_default_environment()
+            env.update({k: v for k, v in os.environ.items() if k.startswith("MCP_")})
+            params = StdioServerParameters(
+                command=command or sys.executable, args=["-m", "mcp_server.server"], env=env
+            )
             self._stdio_transport = stdio_client(params)
             self._read_stream, self._write_stream = await self._stdio_transport.__aenter__()
             self._session_cm = ClientSession(self._read_stream, self._write_stream)

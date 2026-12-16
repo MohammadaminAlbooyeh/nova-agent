@@ -75,11 +75,3 @@ def validate_identifier(name: str) -> bool:
 def validate_table_access(table: str) -> bool:
     """Reject access to tables that store credentials/auth state."""
     return validate_identifier(table) and table.lower() not in SENSITIVE_TABLES
-
-
-def validate_file_path(path: str, base_dir: str = None) -> bool:
-    import os
-
-    base_dir = os.path.realpath(base_dir or os.getcwd())
-    real_path = os.path.realpath(os.path.join(base_dir, path))
-    return real_path == base_dir or real_path.startswith(base_dir + os.sep)

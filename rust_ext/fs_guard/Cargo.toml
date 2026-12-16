@@ -1,0 +1,22 @@
+[package]
+name = "fs_guard"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "fs_guard"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3: a single wheel works on every CPython >= 3.11
+pyo3 = { version = "0.27", features = ["abi3-py311"] }
+# cap-std resolves every path component relative to an open directory handle,
+# so "..", absolute symlinks and symlink swaps cannot leave that directory
+cap-std = "3"
+cap-fs-ext = "3"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = true

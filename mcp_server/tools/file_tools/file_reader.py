@@ -1,6 +1,6 @@
-import os
+import io
 from mcp_server.tools.base_tool import BaseTool
-from mcp_server.utils.validators import validate_file_path
+from mcp_server.utils.workspace import guard, workspace_dir
 
 
 class FileReaderTool(BaseTool):
@@ -18,23 +18,25 @@ class FileReaderTool(BaseTool):
         }
 
     async def execute(self, path: str, format: str = "txt") -> str:
-        workspace_dir = os.getenv("MCP_WORKSPACE_DIR")
-        if workspace_dir and not validate_file_path(path, base_dir=workspace_dir):
-            return f"Rejected: path '{path}' is outside the allowed workspace directory"
+        root = workspace_dir()
+        if root:
+            try:
+                source = io.BytesIO(guard().read(root, path))
+            except PermissionError as e:
+                return f"Rejected: cannot read '{path}': {e}"
+        else:
+            source = open(path, "rb")
 
-        if format == "txt":
-            with open(path, "r") as f:
-                return f.read()
-        elif format == "csv":
-            import pandas as pd
-            df = pd.read_csv(path)
-            return df.to_string()
-        elif format == "pdf":
-            from pypdf import PdfReader
-            reader = PdfReader(path)
-            return "\n".join(page.extract_text() for page in reader.pages)
-        elif format == "docx":
-            from docx import Document
-            doc = Document(path)
-            return "\n".join(p.text for p in doc.paragraphs)
-        return "Unsupported format"
+        with source:
+            if format == "txt":
+                return io.TextIOWrapper(source).read()
+            elif format == "csv":
+                import pandas as pd
+                return pd.read_csv(source).to_string()
+            elif format == "pdf":
+                from pypdf import PdfReader
+                return "\n".join(page.extract_text() for page in PdfReader(source).pages)
+            elif format == "docx":
+                from docx import Document
+                return "\n".join(p.text for p in Document(source).paragraphs)
+            return "Unsupported format"

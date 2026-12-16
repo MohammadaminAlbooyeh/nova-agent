@@ -1,0 +1,19 @@
+[package]
+name = "web_guard"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "web_guard"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3: a single wheel works on every CPython >= 3.11
+pyo3 = { version = "0.27", features = ["abi3-py311"] }
+reqwest = { version = "0.12", default-features = false, features = [
+    "blocking", "rustls-tls", "gzip", "brotli", "deflate",
+] }
+tokio = { version = "1", features = ["rt"] }
+
+[profile.release]
+lto = true

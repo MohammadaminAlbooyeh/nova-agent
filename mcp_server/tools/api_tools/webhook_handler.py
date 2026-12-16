@@ -1,4 +1,5 @@
 from mcp_server.tools.base_tool import BaseTool
+from mcp_server.utils import safe_http
 
 
 class WebhookHandlerTool(BaseTool):
@@ -17,11 +18,5 @@ class WebhookHandlerTool(BaseTool):
         }
 
     async def execute(self, url: str, payload: dict, event_type: str = "webhook") -> str:
-        import httpx
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                url,
-                json=payload,
-                headers={"X-Event-Type": event_type},
-            )
-            return f"Webhook sent. Status: {response.status_code}, Response: {response.text[:500]}"
+        response = await safe_http.request("POST", url, json=payload, headers={"X-Event-Type": event_type})
+        return f"Webhook sent. Status: {response.status_code}, Response: {response.text[:500]}"
