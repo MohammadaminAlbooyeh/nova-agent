@@ -42,11 +42,12 @@ The application is Python. Rust is used for a few focused extensions, built with
 | [rust_ext/sql_guard](rust_ext/sql_guard) | Validates SQL by parsing it into an AST | `sql_executor`, `db_reader`, `db_writer` |
 | [rust_ext/fs_guard](rust_ext/fs_guard) | Keeps file access inside `MCP_WORKSPACE_DIR` | `file_reader`, `file_writer`, `file_manager` |
 | [rust_ext/web_guard](rust_ext/web_guard) | HTTP client that rejects non-public addresses | `url_fetcher`, `web_scraper`, `http_client`, `rest_caller`, `webhook_handler` |
+| [rust_ext/wasm_sandbox](rust_ext/wasm_sandbox) | Runs Python code in WebAssembly, hosted by `wasmtime` | `code_executor` tool |
 
 | Written in Python | Contents |
 |-------------------|----------|
 | [agent/](agent) | Planning, ReAct loop, policy, memory management, LLM clients, MCP client |
-| [mcp_server/](mcp_server) | MCP server and all tool definitions, including `code_executor`, web search, email, database access and code analysis |
+| [mcp_server/](mcp_server) | MCP server and all tool definitions, including web search, email, database access and code analysis |
 | [backend/](backend) | FastAPI routes, services, database models, Gmail OAuth |
 | [tests/](tests), [scripts/](scripts), [examples/](examples), [config/](config) | Tests, utilities, examples, settings |
 
@@ -57,7 +58,7 @@ The web UI is neither: [frontend-angular/](frontend-angular) is TypeScript, and 
 Be aware of these gaps before treating this as "production-ready" or exposing it to untrusted input:
 
 - **`calculator` is evaluated by a Rust parser** ([rust_ext/calculator](rust_ext/calculator)) that only understands arithmetic; it never calls Python's `eval()`.
-- **`code_executor` runs in a separate, resource-limited subprocess (CPU/memory limits, hard-killed on timeout) with restricted builtins** (no `open`/`exec`/`eval`/`compile`/`__import__`, so ordinary `import` statements fail). This contains the blast radius of a sandbox escape, but it is still **not a real sandbox**: there's no container, no network isolation, and a sufficiently creative payload can still reach OS primitives via object introspection (a well-known limitation of pure-Python restricted-builtins sandboxes). It remains disabled by default via agent policy (`forbidden_tools`); only enable it if you understand the residual risk.
+- **`code_executor` runs code in a WebAssembly sandbox** ([rust_ext/wasm_sandbox](rust_ext/wasm_sandbox)): CPython compiled to WASI, hosted by `wasmtime`. The code can import the standard library but has no network, host files, environment variables or subprocesses, and its time, memory and output are limited. Third-party packages are not available. It never falls back to running code on the host. It remains disabled by default via agent policy (`forbidden_tools`).
 - **`database_tools` (`sql_executor`, `db_writer`, `db_reader`) still build SQL as strings for table/column names** (values are still bound as parameters). Table/column names are validated against a strict identifier pattern (`mcp_server/utils/validators.py:validate_identifier`). Full queries and WHERE conditions are parsed into an AST by a Rust extension ([rust_ext/sql_guard](rust_ext/sql_guard)) instead of being keyword-filtered: a query must be exactly one `SELECT`/`INSERT`/`UPDATE`/`DELETE` (so `DROP`, `TRUNCATE`, `ALTER`, `CREATE`, `GRANT`, `REVOKE` and every other statement kind are rejected), with no `;` or comments, and a WHERE condition must be a single expression (so `1=1) UNION SELECT ...` is rejected). Every table a query touches, including subqueries, joins and CTEs, is checked, and all three tools refuse tables that hold credentials/auth state (`oauth_tokens`, `oauth_client_credentials`, `sessions`). Validation fails closed if the extension is not installed. This is much stronger than the previous keyword filter but is still not a per-row permission system, and it does not check that column names inside a WHERE condition are safe to expose — and `sql_executor` and `db_writer` are forbidden by the default `AgentPolicy`. **The REST API overrides that default** and forbids only `code_executor` (`backend/api/routes.py`), so set `forbiddenTools` if the API should block the database tools or `file_manager` too.
 - **`file_manager`/`file_reader`/`file_writer` support an opt-in workspace restriction.** Set `MCP_WORKSPACE_DIR` to a directory to confine these tools to it; relative paths are then relative to that directory. It is enforced by a Rust extension ([rust_ext/fs_guard](rust_ext/fs_guard)) that resolves paths while opening them, so `..` and symlinks cannot lead outside, and it fails closed if the extension is not installed. It only covers these three tools and is not an OS-level sandbox. Unset by default, which leaves file access unrestricted.
 - **Network tools only reach public addresses.** `url_fetcher`, `web_scraper`, `http_client`, `rest_caller` and `webhook_handler` send requests through a Rust extension ([rust_ext/web_guard](rust_ext/web_guard)) that rejects loopback, private, link-local (including cloud metadata) and other reserved addresses, checked on the address actually connected to. Redirects are not followed and HTTP proxy variables are ignored. Set `MCP_ALLOW_PRIVATE_NETWORK=true` if the agent has to call local services.
@@ -88,7 +89,8 @@ cp .env.example .env
 # Backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard  # Rust extensions: calculator, semantic memory, SQL validation, file sandbox, HTTP guard
+pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard ./rust_ext/wasm_sandbox  # Rust extensions
+python scripts/fetch_python_wasi.py  # Python interpreter for the code_executor sandbox
 uvicorn backend.main:app --host 0.0.0.0 --port 8001 &
 
 # Frontend (separate terminal)

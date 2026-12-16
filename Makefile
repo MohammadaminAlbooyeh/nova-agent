@@ -2,7 +2,8 @@
 
 install:
 	pip install -r requirements.txt
-	pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard
+	pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard ./rust_ext/wasm_sandbox
+	python scripts/fetch_python_wasi.py
 
 dev:
 	docker-compose up
