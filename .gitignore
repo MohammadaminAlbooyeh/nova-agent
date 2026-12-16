@@ -50,3 +50,6 @@ coverage.xml
 # Runtime data
 memory_store.json
 *.db
+
+# Downloaded by scripts/fetch_python_wasi.py
+runtime/

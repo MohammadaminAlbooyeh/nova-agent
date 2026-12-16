@@ -10,3 +10,6 @@ tests
 .vscode
 .DS_Store
 rust_ext/*/target
+
+# Downloaded by scripts/fetch_python_wasi.py
+runtime/
