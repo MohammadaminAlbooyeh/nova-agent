@@ -1,0 +1,17 @@
+[package]
+name = "memory_index"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "memory_index"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3: a single wheel works on every CPython >= 3.11
+pyo3 = { version = "0.27", features = ["abi3-py311"] }
+lru = "0.12"
+sha2 = "0.10"
+
+[profile.release]
+lto = true

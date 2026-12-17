@@ -3,6 +3,11 @@ from typing import List, Dict, Any, Optional, Tuple
 from datetime import datetime, timedelta
 from agent.utils.logger import get_logger
 
+try:
+    import memory_index  # Rust extension: pip install ./rust_ext/memory_index
+except ImportError:
+    memory_index = None
+
 logger = get_logger(__name__)
 
 
@@ -26,6 +31,27 @@ class Memory:
         }
 
 
+def _epoch(value) -> float:
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value)
+    return value.timestamp()
+
+
+def rank_memories(strategy: str, query: str, memory_storage: Dict[str, Memory], limit: int = 10) -> List[Memory]:
+    """Memories matching `query`, best first, ranked by the Rust `memory_index`."""
+    if memory_index is None:
+        raise RuntimeError(
+            "the memory_index extension is not installed "
+            "(run: pip install ./rust_ext/memory_index)"
+        )
+    entries = [
+        (key, str(m.value), _epoch(m.timestamp), m.access_count)
+        for key, m in memory_storage.items()
+    ]
+    keys = memory_index.rank(strategy, query, entries, datetime.now().timestamp(), limit)
+    return [memory_storage[k] for k in keys]
+
+
 class RetrievalStrategy(ABC):
     @abstractmethod
     async def retrieve(self, query: str, memory_storage: Dict[str, Memory], context: dict = None) -> List[Memory]:
@@ -38,18 +64,7 @@ class RetrievalStrategy(ABC):
 
 class KeywordStrategy(RetrievalStrategy):
     async def retrieve(self, query: str, memory_storage: Dict[str, Memory], context: dict = None) -> List[Memory]:
-        results = []
-        query_lower = query.lower()
-
-        for key, memory in memory_storage.items():
-            if query_lower in key.lower():
-                results.append(memory)
-            else:
-                value_str = str(memory.value).lower()
-                if query_lower in value_str:
-                    results.append(memory)
-
-        return sorted(results, key=lambda m: m.access_count, reverse=True)[:10]
+        return rank_memories("keyword", query, memory_storage)
 
     def get_name(self) -> str:
         return "keyword"
@@ -57,14 +72,7 @@ class KeywordStrategy(RetrievalStrategy):
 
 class RecentFirstStrategy(RetrievalStrategy):
     async def retrieve(self, query: str, memory_storage: Dict[str, Memory], context: dict = None) -> List[Memory]:
-        query_lower = query.lower()
-        results = []
-
-        for key, memory in memory_storage.items():
-            if query_lower in key.lower() or query_lower in str(memory.value).lower():
-                results.append(memory)
-
-        return sorted(results, key=lambda m: m.timestamp, reverse=True)[:10]
+        return rank_memories("recent_first", query, memory_storage)
 
     def get_name(self) -> str:
         return "recent_first"
@@ -72,20 +80,7 @@ class RecentFirstStrategy(RetrievalStrategy):
 
 class RelevanceDecayStrategy(RetrievalStrategy):
     async def retrieve(self, query: str, memory_storage: Dict[str, Memory], context: dict = None) -> List[Memory]:
-        query_lower = query.lower()
-        now = datetime.now()
-        results = []
-
-        for key, memory in memory_storage.items():
-            if query_lower in key.lower() or query_lower in str(memory.value).lower():
-                age_hours = (now - memory.timestamp).total_seconds() / 3600
-                decay_factor = 1.0 / (1.0 + age_hours / 24.0)
-                relevance_score = memory.access_count * decay_factor
-
-                results.append((memory, relevance_score))
-
-        results.sort(key=lambda x: x[1], reverse=True)
-        return [r[0] for r in results[:10]]
+        return rank_memories("relevance_decay", query, memory_storage)
 
     def get_name(self) -> str:
         return "relevance_decay"

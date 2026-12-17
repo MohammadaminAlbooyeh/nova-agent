@@ -44,6 +44,7 @@ The application is Python. Rust is used for a few focused extensions, built with
 | [rust_ext/web_guard](rust_ext/web_guard) | HTTP client that rejects non-public addresses | `url_fetcher`, `web_scraper`, `http_client`, `rest_caller`, `webhook_handler` |
 | [rust_ext/email_guard](rust_ext/email_guard) | Decides which emails the agent may answer; extracts message text and strips HTML | `gmail_reply_candidates`, `gmail_reply` |
 | [rust_ext/html_parse](rust_ext/html_parse) | Parses untrusted HTML (html5ever): page text, CSS selectors, search-result parsing, de-duplication and ranking | `web_scraper`, `web_search` |
+| [rust_ext/memory_index](rust_ext/memory_index) | Ranks stored memories (keyword, recency, decay), LRU embedding cache, deterministic fallback embedding | agent long-term memory, `EmbeddingService` |
 | [rust_ext/wasm_sandbox](rust_ext/wasm_sandbox) | Runs Python code in WebAssembly, hosted by `wasmtime` | `code_executor` tool |
 
 | Written in Python | Contents |
@@ -91,7 +92,7 @@ cp .env.example .env
 # Backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard ./rust_ext/email_guard ./rust_ext/html_parse ./rust_ext/wasm_sandbox  # Rust extensions
+pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard ./rust_ext/email_guard ./rust_ext/html_parse ./rust_ext/memory_index ./rust_ext/wasm_sandbox  # Rust extensions
 python scripts/fetch_python_wasi.py  # Python interpreter for the code_executor sandbox
 uvicorn backend.main:app --host 0.0.0.0 --port 8001 &
 

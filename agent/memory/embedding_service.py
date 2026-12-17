@@ -2,7 +2,11 @@ import os
 from typing import List, Optional
 from abc import ABC, abstractmethod
 from agent.utils.logger import get_logger
-import numpy as np
+
+try:
+    import memory_index  # Rust extension: pip install ./rust_ext/memory_index
+except ImportError:
+    memory_index = None
 
 logger = get_logger(__name__)
 
@@ -108,40 +112,22 @@ class LocalEmbeddingProvider(EmbeddingProvider):
         return self.dimension
 
     def _fallback_embedding(self, text: str) -> List[float]:
-        hash_value = hash(text)
-        np.random.seed(abs(hash_value) % (2**32))
-        return np.random.randn(self.dimension).tolist()
+        # Deterministic across processes (SHA-256 seeded), unlike hash().
+        return _extension().stable_embedding(text, self.dimension)
 
 
-class EmbeddingCache:
-    def __init__(self, max_size: int = 1000):
-        self.max_size = max_size
-        self._cache = {}
-        self._access_order = []
+def _extension():
+    if memory_index is None:
+        raise RuntimeError(
+            "the memory_index extension is not installed "
+            "(run: pip install ./rust_ext/memory_index)"
+        )
+    return memory_index
 
-    def get(self, text: str) -> Optional[List[float]]:
-        if text in self._cache:
-            self._access_order.remove(text)
-            self._access_order.append(text)
-            return self._cache[text]
-        return None
 
-    def put(self, text: str, embedding: List[float]):
-        if text in self._cache:
-            self._access_order.remove(text)
-        elif len(self._cache) >= self.max_size:
-            lru_key = self._access_order.pop(0)
-            del self._cache[lru_key]
-
-        self._cache[text] = embedding
-        self._access_order.append(text)
-
-    def clear(self):
-        self._cache.clear()
-        self._access_order.clear()
-
-    def size(self) -> int:
-        return len(self._cache)
+def EmbeddingCache(max_size: int = 1000):
+    """Least-recently-used cache of embeddings, implemented in Rust."""
+    return _extension().EmbeddingCache(max_size)
 
 
 class EmbeddingService:
