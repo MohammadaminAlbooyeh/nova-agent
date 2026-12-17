@@ -17,7 +17,7 @@ const DEFAULTS: LocalSettings = {
   apiKey: '',
   model: '',
   maxSteps: 20,
-  forbiddenTools: ['code_executor', 'sql_executor', 'db_writer', 'file_manager'],
+  forbiddenTools: ['code_executor', 'test_runner', 'sql_executor', 'db_writer', 'file_manager'],
   allowedDomains: [],
   theme: 'light',
 };

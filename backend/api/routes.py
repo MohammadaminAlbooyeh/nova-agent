@@ -31,7 +31,7 @@ _settings_store = {
     "llmProvider": "openai",
     "maxSteps": 20,
     "theme": "light",
-    "forbiddenTools": ["code_executor"],
+    "forbiddenTools": ["code_executor", "test_runner"],
     "allowedDomains": [],
 }
 
@@ -40,7 +40,7 @@ class SettingsUpdate(BaseModel):
     llmProvider: str = "openai"
     maxSteps: int = 20
     theme: str = "light"
-    forbiddenTools: list[str] = ["code_executor"]
+    forbiddenTools: list[str] = ["code_executor", "test_runner"]
     allowedDomains: list[str] = []
 
 
@@ -80,7 +80,7 @@ async def run_agent(
         },
         "policy": {
             "max_steps": _settings_store.get("maxSteps", 20),
-            "forbidden_tools": _settings_store.get("forbiddenTools", ["code_executor"]),
+            "forbidden_tools": _settings_store.get("forbiddenTools", ["code_executor", "test_runner"]),
             "allowed_domains": _settings_store.get("allowedDomains") or None,
             **(request.policy.model_dump(exclude_none=True) if request.policy else {}),
         },

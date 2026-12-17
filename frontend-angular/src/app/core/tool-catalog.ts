@@ -13,7 +13,7 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
   { label: 'Utility', tools: ['calculator', 'datetime_tool', 'text_processor', 'data_formatter'] },
 ];
 
-export const RISKY_TOOLS = new Set(['code_executor', 'file_manager', 'sql_executor', 'db_writer']);
+export const RISKY_TOOLS = new Set(['code_executor', 'test_runner', 'file_manager', 'sql_executor', 'db_writer']);
 
 export const ALL_TOOLS = TOOL_CATEGORIES.flatMap((c) => c.tools);
 
