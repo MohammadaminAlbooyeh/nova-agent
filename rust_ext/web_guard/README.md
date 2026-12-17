@@ -24,6 +24,10 @@ pip install ./rust_ext/web_guard
 - Proxy environment variables are ignored, because a proxy resolves names itself.
 - Requests time out after 30 seconds; response bodies are cut off at 5 MB.
 
+`host_allowed(url, allowed_domains)` backs the `allowed_domains` agent policy. It
+parses the URL with the same parser as the client, so port, user info and case
+cannot make the policy and the request disagree about the host.
+
 `MCP_ALLOW_PRIVATE_NETWORK=true` turns off the address checks only.
 
 ## Test

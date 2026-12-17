@@ -42,7 +42,17 @@ fn request<'py>(
     }
 }
 
+/// Whether the host of `url` is in `allowed_domains` or a subdomain of one.
+///
+/// Uses the URL parser of the HTTP client, so a policy check and the request
+/// it allows cannot disagree about the host.
+#[pyfunction]
+fn host_allowed(url: &str, allowed_domains: Vec<String>) -> bool {
+    address::host_allowed(url, &allowed_domains)
+}
+
 #[pymodule]
 fn web_guard(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(request, m)?)
+    m.add_function(wrap_pyfunction!(request, m)?)?;
+    m.add_function(wrap_pyfunction!(host_allowed, m)?)
 }

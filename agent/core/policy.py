@@ -1,4 +1,7 @@
-from urllib.parse import urlparse
+try:
+    import web_guard
+except ImportError:
+    web_guard = None
 
 from agent.utils.logger import get_logger
 
@@ -45,13 +48,14 @@ class AgentPolicy:
         if self.allowed_domains is not None:
             url = arguments.get("url")
             if url:
-                domain = urlparse(url).netloc
-                if not any(
-                    domain == allowed or domain.endswith(f".{allowed}")
-                    for allowed in self.allowed_domains
-                ):
+                if web_guard is None:
                     raise PolicyViolation(
-                        f"Domain '{domain}' is not in the allowed domains list"
+                        "allowed_domains needs the web_guard extension "
+                        "(run: pip install ./rust_ext/web_guard)"
+                    )
+                if not web_guard.host_allowed(str(url), list(self.allowed_domains)):
+                    raise PolicyViolation(
+                        f"URL '{url}' is not in the allowed domains list"
                     )
 
     @classmethod

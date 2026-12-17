@@ -64,6 +64,33 @@ pub fn check_url(url: &str, allow_private: bool) -> Result<Url, String> {
     Ok(url)
 }
 
+/// Whether the host of `url` is one of `allowed` or a subdomain of one.
+///
+/// The host is taken from the same URL parser the HTTP client uses, so the
+/// policy and the request always agree on where a URL points. Port, user info
+/// and letter case do not matter. Anything that is not a valid http(s) URL
+/// with a host is refused.
+pub fn host_allowed(url: &str, allowed: &[String]) -> bool {
+    let Ok(url) = Url::parse(url) else {
+        return false;
+    };
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    let host = host.trim_end_matches('.');
+    allowed.iter().any(|entry| {
+        let entry = entry.trim().trim_end_matches('.').to_ascii_lowercase();
+        !entry.is_empty()
+            && (host == entry
+                || host
+                    .strip_suffix(entry.as_str())
+                    .is_some_and(|rest| rest.ends_with('.')))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -111,5 +138,46 @@ mod tests {
     fn private_addresses_can_be_opted_into() {
         assert!(check_url("http://127.0.0.1/", true).is_ok());
         assert!(check_url("file:///etc/passwd", true).is_err());
+    }
+
+    fn list(domains: &[&str]) -> Vec<String> {
+        domains.iter().map(|d| d.to_string()).collect()
+    }
+
+    #[test]
+    fn host_allowed_matches_domain_and_subdomains() {
+        let allowed = list(&["example.com"]);
+        for url in [
+            "https://example.com/",
+            "https://EXAMPLE.com/a",
+            "https://example.com:8443/a",
+            "https://www.example.com/",
+            "https://a.b.example.com/",
+            "https://example.com./",
+            "http://user:pw@example.com/",
+        ] {
+            assert!(host_allowed(url, &allowed), "{url}");
+        }
+    }
+
+    #[test]
+    fn host_allowed_rejects_lookalikes() {
+        let allowed = list(&["example.com"]);
+        for url in [
+            "https://evilexample.com/",
+            "https://example.com.evil.com/",
+            "https://evil.com/?u=example.com",
+            "https://evil.com/@example.com",
+            "https://example.com@evil.com/",
+            "https://evil.com#@example.com",
+            "ftp://example.com/",
+            "file:///example.com",
+            "example.com",
+            "",
+        ] {
+            assert!(!host_allowed(url, &allowed), "{url}");
+        }
+        assert!(!host_allowed("https://example.com/", &[]));
+        assert!(!host_allowed("https://example.com/", &list(&[""])));
     }
 }
