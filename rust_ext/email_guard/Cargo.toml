@@ -1,0 +1,18 @@
+[package]
+name = "email_guard"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "email_guard"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3: a single wheel works on every CPython >= 3.11
+pyo3 = { version = "0.27", features = ["abi3-py311"] }
+base64 = "0.22"
+# html5ever-based parser: turns untrusted mail HTML into text without regexes
+scraper = "0.23"
+
+[profile.release]
+lto = true

@@ -1,10 +1,13 @@
 """Shared helpers for the Gmail tools: credentials, filters, message parsing,
 and the reply-eligibility rules the user configures in the UI."""
-import base64
 import json
 import os
-import re
 from typing import Optional
+
+try:
+    import email_guard
+except ImportError:
+    email_guard = None
 
 DATA_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
@@ -52,46 +55,28 @@ def headers_dict(message: dict) -> dict:
     return {h["name"]: h["value"] for h in message.get("payload", {}).get("headers", [])}
 
 
+def _rules():
+    """The Rust extension that holds the reply rules. Fails closed."""
+    if email_guard is None:
+        raise RuntimeError(
+            "the email_guard extension is not installed "
+            "(run: pip install ./rust_ext/email_guard)"
+        )
+    return email_guard
+
+
 def extract_body(message: dict, limit: int = MAX_BODY_CHARS) -> str:
-    """Plain-text body of a Gmail message (falls back to tag-stripped HTML)."""
-
-    def decode(data: str) -> str:
-        return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)).decode("utf-8", errors="replace")
-
-    plain, html = [], []
-
-    def walk(part: dict):
-        mime = part.get("mimeType", "")
-        data = part.get("body", {}).get("data")
-        if data and mime == "text/plain":
-            plain.append(decode(data))
-        elif data and mime == "text/html":
-            html.append(decode(data))
-        for sub in part.get("parts", []) or []:
-            walk(sub)
-
-    walk(message.get("payload", {}))
-    if plain:
-        text = "\n".join(plain)
-    else:
-        text = re.sub(r"<[^>]+>", " ", "\n".join(html))
-    text = re.sub(r"\n{3,}", "\n\n", text).strip()
-    return text if len(text) <= limit else text[:limit] + "... [truncated]"
+    """Plain-text body of a Gmail message (falls back to the text of its HTML)."""
+    return _rules().extract_body(message, limit)
 
 
 def matches_any(haystack: str, terms: list) -> bool:
-    haystack = (haystack or "").lower()
-    return any(t.lower() in haystack for t in terms or [] if t)
+    return _rules().matches_any(haystack or "", [t for t in terms or [] if t])
 
 
 def is_automated(headers: dict) -> bool:
     """Bulk mail, mailing lists and auto-responders: replying is useless or harmful."""
-    if "List-Unsubscribe" in headers or "List-Id" in headers:
-        return True
-    if headers.get("Precedence", "").lower() in {"bulk", "list", "junk"}:
-        return True
-    auto = headers.get("Auto-Submitted", "no").lower()
-    return auto != "no"
+    return _rules().is_automated(headers)
 
 
 def reply_skip_reason(
@@ -102,26 +87,11 @@ def reply_skip_reason(
 ) -> Optional[str]:
     """Why the agent must NOT reply to this message, or None if it may.
 
-    Pure function over already-fetched data so the rules are unit-testable and
-    enforced identically when listing candidates and when sending a reply.
+    Evaluated by the Rust `email_guard` extension over already-fetched data, so
+    the rules are enforced identically when listing candidates and when
+    sending a reply.
     """
-    sender = headers.get("From", "")
-    haystack = f"{sender} {headers.get('Subject', '')}"
-
-    if filters.get("reply_skip_ignored", True) and matches_any(haystack, filters.get("ignore_terms", [])):
-        return "matches an ignore term"
-    if filters.get("reply_skip_automated", True) and is_automated(headers):
-        return "automated or mailing-list mail"
-    if filters.get("reply_only_unread", True) and "UNREAD" not in labels:
-        return "already read"
-    if filters.get("reply_only_important", False) and not matches_any(haystack, filters.get("important_terms", [])):
-        return "not marked important"
-    allowed = filters.get("reply_allowed_senders") or []
-    if allowed and not matches_any(sender, allowed):
-        return "sender not in the allowed list"
-    if filters.get("reply_skip_already_replied", True) and last_sender_is_me:
-        return "last message in the thread is already yours"
-    return None
+    return _rules().reply_skip_reason(headers, list(labels or []), last_sender_is_me, filters)
 
 
 # ---- tracking of messages the agent already handled (so drafts aren't duplicated) ----

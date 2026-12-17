@@ -42,6 +42,7 @@ The application is Python. Rust is used for a few focused extensions, built with
 | [rust_ext/sql_guard](rust_ext/sql_guard) | Validates SQL by parsing it into an AST | `sql_executor`, `db_reader`, `db_writer` |
 | [rust_ext/fs_guard](rust_ext/fs_guard) | Keeps file access inside `MCP_WORKSPACE_DIR` | `file_reader`, `file_writer`, `file_manager` |
 | [rust_ext/web_guard](rust_ext/web_guard) | HTTP client that rejects non-public addresses | `url_fetcher`, `web_scraper`, `http_client`, `rest_caller`, `webhook_handler` |
+| [rust_ext/email_guard](rust_ext/email_guard) | Decides which emails the agent may answer; extracts message text and strips HTML | `gmail_reply_candidates`, `gmail_reply` |
 | [rust_ext/wasm_sandbox](rust_ext/wasm_sandbox) | Runs Python code in WebAssembly, hosted by `wasmtime` | `code_executor` tool |
 
 | Written in Python | Contents |
@@ -89,7 +90,7 @@ cp .env.example .env
 # Backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard ./rust_ext/wasm_sandbox  # Rust extensions
+pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard ./rust_ext/email_guard ./rust_ext/wasm_sandbox  # Rust extensions
 python scripts/fetch_python_wasi.py  # Python interpreter for the code_executor sandbox
 uvicorn backend.main:app --host 0.0.0.0 --port 8001 &
 
