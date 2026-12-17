@@ -24,11 +24,24 @@ class EmailParserTool(BaseTool):
             "date": msg["Date"],
             "body": "",
         }
-        if msg.is_multipart():
-            for part in msg.walk():
-                if part.get_content_type() == "text/plain":
-                    parsed["body"] = part.get_payload(decode=True).decode()
-                    break
-        else:
-            parsed["body"] = msg.get_payload(decode=True).decode()
+        parsed["body"] = self._body(msg)
         return "\n".join(f"{k}: {v}" for k, v in parsed.items())
+
+    @staticmethod
+    def _body(msg) -> str:
+        """Text of the first text/plain part, or "" if there is none.
+
+        get_payload(decode=True) returns None for parts without a body, and the
+        declared charset may be unknown, so neither may raise.
+        """
+        for part in msg.walk() if msg.is_multipart() else [msg]:
+            if part.get_content_type() != "text/plain":
+                continue
+            payload = part.get_payload(decode=True)
+            if payload is None:
+                continue
+            try:
+                return payload.decode(part.get_content_charset() or "utf-8", errors="replace")
+            except LookupError:
+                return payload.decode("utf-8", errors="replace")
+        return ""
