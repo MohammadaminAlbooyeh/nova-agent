@@ -3,7 +3,10 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 from agent.utils.logger import get_logger
 from urllib.parse import urlparse
-import re
+try:
+    import html_parse
+except ImportError:
+    html_parse = None
 
 logger = get_logger(__name__)
 
@@ -34,68 +37,41 @@ class SearchResultSet:
             self.refinements = []
 
 
+def _html_parse():
+    """The Rust extension that parses result pages. Fails closed."""
+    if html_parse is None:
+        raise RuntimeError(
+            "the html_parse extension is not installed "
+            "(run: pip install ./rust_ext/html_parse)"
+        )
+    return html_parse
+
+
 class GoogleSearchParser:
     @staticmethod
     def parse(html: str, query: str = "") -> SearchResultSet:
+        hits = _html_parse().parse_google(html, 10)
         results = []
-        position = 1
-
-        try:
-            from bs4 import BeautifulSoup
-            soup = BeautifulSoup(html, "html.parser")
-
-            result_containers = soup.find_all("div", {"class": "g"})
-
-            for container in result_containers[:10]:
-                try:
-                    link_elem = container.find("a", {"href": True})
-                    title_elem = container.find("h3")
-                    snippet_elem = container.find("span", {"class": "st"})
-
-                    if not link_elem or not title_elem:
-                        continue
-
-                    url = link_elem["href"]
-                    title = title_elem.get_text(strip=True)
-                    snippet = snippet_elem.get_text(strip=True) if snippet_elem else ""
-
-                    domain = urlparse(url).netloc
-                    favicon_url = f"https://www.google.com/s2/favicons?domain={domain}"
-
-                    result = SearchResult(
-                        url=url,
-                        title=title,
-                        snippet=snippet,
-                        position=position,
-                        domain=domain,
-                        favicon_url=favicon_url,
-                        source_type="web",
-                    )
-
-                    results.append(result)
-                    position += 1
-                except Exception as e:
-                    logger.debug(f"Failed to parse result container: {e}")
-                    continue
-
-            total_results = len(results)
-
-            return SearchResultSet(
-                query=query,
-                results=results,
-                total_results=total_results,
-                search_time_ms=0,
-                search_engine="google",
+        for position, (url, title, snippet) in enumerate(hits, start=1):
+            domain = urlparse(url).netloc
+            results.append(
+                SearchResult(
+                    url=url,
+                    title=title,
+                    snippet=snippet,
+                    position=position,
+                    domain=domain,
+                    favicon_url=f"https://www.google.com/s2/favicons?domain={domain}",
+                    source_type="web",
+                )
             )
-        except Exception as e:
-            logger.error(f"Failed to parse Google search results: {e}")
-            return SearchResultSet(
-                query=query,
-                results=[],
-                total_results=0,
-                search_time_ms=0,
-                search_engine="google",
-            )
+        return SearchResultSet(
+            query=query,
+            results=results,
+            total_results=len(results),
+            search_time_ms=0,
+            search_engine="google",
+        )
 
 
 class DuckDuckGoParser:
@@ -157,16 +133,13 @@ class DuckDuckGoParser:
 class SearchResultFilter:
     @staticmethod
     def deduplicate(results: List[SearchResult], similarity_threshold: float = 0.8) -> List[SearchResult]:
-        unique_results = []
-        seen_urls = set()
+        keep = _html_parse().dedupe_order([r.url for r in results])
+        return [results[i] for i in keep]
 
-        for result in results:
-            domain_path = urlparse(result.url).netloc + urlparse(result.url).path
-            if domain_path not in seen_urls:
-                unique_results.append(result)
-                seen_urls.add(domain_path)
-
-        return unique_results
+    @staticmethod
+    def filter_out_ads_and_duplicates(results: List[SearchResult]) -> List[SearchResult]:
+        pages = [r for r in results if not _html_parse().is_ad_or_invalid(r.url)]
+        return SearchResultFilter.deduplicate(pages)
 
     @staticmethod
     def filter_by_domain(results: List[SearchResult], domains: List[str]) -> List[SearchResult]:
@@ -179,35 +152,5 @@ class SearchResultFilter:
 
     @staticmethod
     def rank_by_relevance(results: List[SearchResult], query: str) -> List[SearchResult]:
-        query_terms = set(query.lower().split())
-
-        def calculate_score(result: SearchResult) -> float:
-            score = 0.0
-
-            title_terms = set(result.title.lower().split())
-            score += len(query_terms & title_terms) * 2
-
-            snippet_terms = set(result.snippet.lower().split())
-            score += len(query_terms & snippet_terms)
-
-            if result.domain in ["wikipedia.org", "github.com", "stackoverflow.com"]:
-                score += 1
-
-            return score
-
-        ranked = sorted(results, key=calculate_score, reverse=True)
-        return ranked
-
-    @staticmethod
-    def filter_out_ads_and_duplicates(results: List[SearchResult]) -> List[SearchResult]:
-        filtered = []
-        seen_titles = set()
-
-        for result in results:
-            normalized_title = result.title.lower().strip()
-
-            if normalized_title not in seen_titles and "advertisement" not in result.snippet.lower():
-                filtered.append(result)
-                seen_titles.add(normalized_title)
-
-        return filtered
+        order = _html_parse().rank_order(query, [(r.title, r.snippet, r.domain) for r in results])
+        return [results[i] for i in order]
