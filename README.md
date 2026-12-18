@@ -14,7 +14,7 @@ An AI Agent system built on the Model Context Protocol (MCP). This project demon
 ### Integration & Deployment
 - **⚡ REST API** (FastAPI) for seamless external system integration
 - **🎨 Angular Frontend** (standalone components + signals) for chat, agent monitoring, control, and visualization
-- **🤖 Multiple LLM Support** (OpenAI, Claude, Groq, local models)
+- **🤖 Multiple LLM Support** (OpenAI, Claude, Groq, OpenRouter, local models)
 - **🐳 Docker** containerization for consistent development and deployment
 - **📊 Monitoring Stack** with Prometheus metrics and Grafana dashboards
 
@@ -25,7 +25,7 @@ An AI Agent system built on the Model Context Protocol (MCP). This project demon
 - **📚 Extensive Documentation** and example workflows
 
 ### User-Supplied Configuration (Local Agent Mode)
-- **🔑 User-Supplied API Keys** - enter your own OpenAI/Claude/Groq key in the frontend's Connections page; the key is stored only in the browser's `localStorage` and sent per-request, never persisted on the server. **Don't have one?** [Groq](https://console.groq.com) gives you a free API key with no credit card required - use that to get started at zero cost.
+- **🔑 User-Supplied API Keys** - enter your own OpenAI/Claude/Groq/OpenRouter key in the frontend's Connections page; the key is stored only in the browser's `localStorage` and sent per-request, never persisted on the server. **Don't have one?** [Groq](https://console.groq.com) gives you a free API key with no credit card required - use that to get started at zero cost.
 - **✉️ Gmail Auto-reply Rules** - on the Connections page, tick which emails the agent may answer (unread, important, not newsletters/automated mail, allowed senders, per-run cap) and whether replies are saved as Gmail drafts (default) or sent. The rules are enforced inside the `gmail_reply_candidates` / `gmail_reply` tools, not just in the prompt
 - **📄 Document Upload** - upload `.txt`, `.md`, `.pdf`, or `.docx` files via `POST /api/documents/upload`; extracted text is stored in the agent's long-term memory as context
 - **🛡️ Agent Policy/Constraints** - configurable `max_steps`, `forbidden_tools`, `forbidden_actions`, and `allowed_domains`, enforced in `agent/core/policy.py` and checked on every tool call (not just declared in config)
@@ -179,7 +179,7 @@ flowchart TB
         MEM["Memory<br/>short-term · long-term"]
     end
 
-    LLM["LLM providers<br/>OpenAI · Claude · Groq · local"]
+    LLM["LLM providers<br/>OpenAI · Claude · Groq · OpenRouter · local"]
 
     subgraph MCP["MCP"]
         CLIENT["MCP client"]
@@ -317,7 +317,7 @@ mcp_agent_system/
 │   ├── core/            # Agent orchestration and lifecycle
 │   ├── reasoning/       # ReAct reasoning loop, self-reflection
 │   ├── memory/          # Short-term and long-term memory
-│   ├── llm/             # LLM integrations (OpenAI, Claude, Groq)
+│   ├── llm/             # LLM integrations (OpenAI, Claude, Groq, OpenRouter)
 │   ├── mcp_client/      # MCP protocol client
 │   └── workflows/       # Predefined task workflows
 │
@@ -437,7 +437,7 @@ COMPLETE ✓
 
 | Layer | Technology |
 |-------|-----------|
-| **AI/Reasoning** | OpenAI API, Claude, Groq, local models |
+| **AI/Reasoning** | OpenAI API, Claude, Groq, OpenRouter, local models |
 | **MCP Protocol** | Python MCP SDK |
 | **Backend API** | FastAPI, Python 3.11+ |
 | **Native extensions** | Rust, PyO3, maturin |

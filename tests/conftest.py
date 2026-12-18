@@ -14,6 +14,7 @@ def dummy_llm_api_keys():
     os.environ.setdefault("OPENAI_API_KEY", "test-openai-key")
     os.environ.setdefault("ANTHROPIC_API_KEY", "test-anthropic-key")
     os.environ.setdefault("GROQ_API_KEY", "test-groq-key")
+    os.environ.setdefault("OPENROUTER_API_KEY", "test-openrouter-key")
 
 
 @pytest.fixture(autouse=True, scope="session")

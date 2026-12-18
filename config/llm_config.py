@@ -17,6 +17,12 @@ LLM_CONFIG = {
         "max_tokens": 4096,
         "api_key_env": "GROQ_API_KEY",
     },
+    "openrouter": {
+        "model": "openai/gpt-4o-mini",
+        "temperature": 0.7,
+        "max_tokens": 4096,
+        "api_key_env": "OPENROUTER_API_KEY",
+    },
     "local": {
         "model": "llama2",
         "base_url": "http://localhost:11434",

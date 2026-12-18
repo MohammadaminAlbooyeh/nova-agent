@@ -21,6 +21,22 @@ router = APIRouter()
 _active_connections: dict[str, list[WebSocket]] = {}
 
 
+def _llm_error_detail(exc: Exception, provider: str) -> str | None:
+    """A readable message for LLM provider errors the user can fix; None for anything else."""
+    name = type(exc).__name__
+    status = getattr(exc, "status_code", None)
+    if name == "AuthenticationError" or status == 401:
+        return (
+            f"The {provider} API key was rejected. Check that the key matches the "
+            "provider selected on the Connections page."
+        )
+    if name == "RateLimitError" or status == 429:
+        return f"The {provider} API rate limit or quota was reached. Try again later or check your plan."
+    if name == "NotFoundError" or status == 404:
+        return f"The {provider} model was not found. Check the model name on the Connections page."
+    return None
+
+
 async def _broadcast(channel: str, data: dict):
     for ws in _active_connections.get(channel, []):
         try:
@@ -87,7 +103,14 @@ async def run_agent(
         ),
     }
 
-    result = await agent_service.run_task(request.task, request.workflow, config)
+    try:
+        result = await agent_service.run_task(request.task, request.workflow, config)
+    except Exception as exc:
+        detail = _llm_error_detail(exc, config["llm"]["provider"])
+        if detail is None:
+            raise
+        logger.warning(f"API: LLM provider rejected the request: {type(exc).__name__}")
+        raise HTTPException(status_code=400, detail=detail)
     return AgentRunResponse(task=request.task, result=result, status="completed")
 
 

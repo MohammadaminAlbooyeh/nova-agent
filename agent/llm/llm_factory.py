@@ -1,6 +1,7 @@
 from agent.llm.openai_llm import OpenAILLM
 from agent.llm.claude_llm import ClaudeLLM
 from agent.llm.groq_llm import GroqLLM
+from agent.llm.openrouter_llm import OpenRouterLLM
 from agent.llm.local_llm import LocalLLM
 from agent.utils.logger import get_logger
 
@@ -14,6 +15,7 @@ class LLMFactory:
             "openai": OpenAILLM,
             "claude": ClaudeLLM,
             "groq": GroqLLM,
+            "openrouter": OpenRouterLLM,
             "local": LocalLLM,
         }
         cls = providers.get(provider)

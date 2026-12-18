@@ -73,6 +73,7 @@ type ReplyToggle =
             <option value="openai">OpenAI</option>
             <option value="claude">Claude</option>
             <option value="groq">Groq</option>
+            <option value="openrouter">OpenRouter</option>
             <option value="local">Local</option>
           </select>
         </div>
@@ -80,7 +81,7 @@ type ReplyToggle =
           <label>Model (optional)</label>
           <input
             type="text"
-            placeholder="e.g. claude-opus-4-20250514, gpt-4"
+            placeholder="e.g. claude-opus-4-20250514, gpt-4, openai/gpt-4o-mini"
             [ngModel]="settings().model"
             (ngModelChange)="updateLlm('model', $event)"
           />
