@@ -9,7 +9,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # abi3: a single wheel works on every CPython >= 3.11
-pyo3 = { version = "0.27", features = ["abi3-py311"] }
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
 base64 = "0.22"
 # html5ever-based parser: turns untrusted mail HTML into text without regexes
 scraper = "0.23"
