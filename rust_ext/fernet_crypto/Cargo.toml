@@ -9,7 +9,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # abi3: a single wheel works on every CPython >= 3.11
-pyo3 = { version = "0.27", features = ["abi3-py311"] }
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
 # Fernet (AES-128-CBC + HMAC-SHA256), token-compatible with Python's `cryptography`
 fernet = "0.2"
 
