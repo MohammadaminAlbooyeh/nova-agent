@@ -103,7 +103,6 @@ The deployment is single-tenant: one shared token, and session ids are not tied 
 ### Security testing
 
 - `tests/unit/test_api_security.py`, `test_security_guards.py`, `test_log_redaction.py`: authentication, policy, limits, SSRF address forms, file-sandbox escapes, zip and XML bombs, mutated PDFs, crash and hang containment.
-- Rust crates have property tests (`proptest`) that feed arbitrary and nested input to the parsers and guards and require an answer instead of a panic.
 - `.github/workflows/security.yml` runs `pip-audit`, `cargo audit` (every extension) and `npm audit` on pushes, pull requests and weekly; `.github/dependabot.yml` opens update pull requests.
 - Found and fixed this way: the `fs_guard.copy` workspace escape; `sql_guard` allowing a `SELECT` that deletes through a CTE, `SELECT ... INTO`, and functions such as `pg_read_file`/`pg_sleep`; an oversized DOCX being truncated instead of rejected; `mcp` 1.27.2 advisories (raised to `>=1.30.0`).
 - Known and not fixed: the React `frontend` depends on Create React App, which carries many audit findings in build-time packages, and `react-router` needs a major upgrade. The Angular frontend audits clean.
