@@ -6,7 +6,7 @@ mcp>=1.30.0,<2.0.0
 
 # Web
 httpx>=0.25.0
-selenium>=4.15.0
+selenium>=4.55.0
 
 # Database
 sqlalchemy>=2.0.0
