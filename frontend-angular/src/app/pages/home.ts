@@ -132,6 +132,12 @@ interface Message {
 
       <app-companion-panel [status]="agentStatus()" />
     </div>
+
+    <img
+      class="mascot"
+      [src]="loading() ? '/assets/agent-working.png' : '/assets/agent-idle.png'"
+      [alt]="loading() ? 'Agent working on your request' : 'Agent waiting'"
+    />
   `,
 })
 export class HomePage {

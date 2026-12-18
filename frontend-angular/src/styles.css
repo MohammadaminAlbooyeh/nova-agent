@@ -629,6 +629,7 @@ code {
   gap: 16px;
   height: 100%;
   overflow-y: auto;
+  padding-bottom: 170px; /* room for the mascot */
 }
 
 .companion-hero {
@@ -636,30 +637,6 @@ code {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   padding: 20px;
-  position: relative;
-  overflow: hidden;
-  min-height: 190px;
-}
-
-.companion-hero__bg {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: 72% 42%;
-  z-index: 0;
-}
-
-.companion-hero__bg::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to right, rgba(10, 13, 20, 0.97) 0%, rgba(10, 13, 20, 0.86) 38%, rgba(10, 13, 20, 0.25) 68%, rgba(10, 13, 20, 0.05) 100%);
-}
-
-.companion-hero__text {
-  position: relative;
-  z-index: 1;
-  max-width: 130px;
 }
 
 .companion-hero h2 {
@@ -774,4 +751,14 @@ svg.lucide { flex-shrink: 0; }
   .cards-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.mascot {
+  position: fixed;
+  right: 24px;
+  bottom: 12px;
+  width: 150px;
+  height: auto;
+  pointer-events: none;
+  z-index: 5;
 }

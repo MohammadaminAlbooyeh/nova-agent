@@ -50,7 +50,6 @@ function timeAgo(iso: string): string {
   template: `
     <div class="companion-panel">
       <div class="companion-hero">
-        <div class="companion-hero__bg" style="background-image: url(/assets/agent-illustration.png)"></div>
         <div class="companion-hero__text">
           <h2>Your local agent</h2>
           <span class="status-pill">
