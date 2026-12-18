@@ -170,12 +170,20 @@ async def callback(
         if provider != "gmail":
             raise HTTPException(status_code=400, detail=f"Provider '{provider}' not supported")
 
-        success = await gmail_service.exchange_code_for_token(request.code, request.session_id)
+        # `request.session_id` carries the OAuth `state` Google sent back.
+        session_id = gmail_service.consume_state(request.session_id)
+        if session_id is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Unknown or expired OAuth state. Start the connection again.",
+            )
+
+        success = await gmail_service.exchange_code_for_token(request.code, session_id)
 
         if not success:
             raise HTTPException(status_code=400, detail="Failed to exchange authorization code for token")
 
-        status = await gmail_service.get_auth_status(request.session_id)
+        status = await gmail_service.get_auth_status(session_id)
         return {
             "success": True,
             "provider": provider,

@@ -5,11 +5,43 @@ from agent.utils.logger import get_logger
 from backend.services.oauth_repository import OAuthRepository
 import json
 import base64
+import secrets
+import time
+from urllib.parse import quote, urlencode
 
 logger = get_logger(__name__)
 
 
+STATE_TTL_SECONDS = 600
+MAX_PENDING_STATES = 1000
+
+
 class GmailOAuthService:
+    # state -> (session_id, expires_at). The OAuth `state` is an unguessable
+    # one-time value that only this server can map back to a session, so a
+    # forged or replayed callback cannot attach someone else's authorization
+    # code to a session (OAuth login CSRF).
+    _pending_states: dict[str, tuple[str, float]] = {}
+
+    @classmethod
+    def new_state(cls, session_id: str) -> str:
+        now = time.monotonic()
+        for key in [k for k, (_, exp) in cls._pending_states.items() if exp <= now]:
+            del cls._pending_states[key]
+        while len(cls._pending_states) >= MAX_PENDING_STATES:
+            cls._pending_states.pop(next(iter(cls._pending_states)))
+        state = secrets.token_urlsafe(32)
+        cls._pending_states[state] = (session_id, now + STATE_TTL_SECONDS)
+        return state
+
+    @classmethod
+    def consume_state(cls, state: str) -> Optional[str]:
+        """The session a `state` was issued for, or None if unknown, expired or already used."""
+        entry = cls._pending_states.pop(state or "", None)
+        if entry is None or entry[1] <= time.monotonic():
+            return None
+        return entry[0]
+
     def __init__(self, oauth_repository: OAuthRepository = None):
         self.repo = oauth_repository or OAuthRepository()
         self.client_id = os.getenv("GOOGLE_CLIENT_ID")
@@ -58,16 +90,19 @@ class GmailOAuthService:
             "https://www.googleapis.com/auth/gmail.modify",
         ]
 
-        auth_url = (
-            f"https://accounts.google.com/o/oauth2/v2/auth?"
-            f"client_id={client_id}&"
-            f"redirect_uri={self.redirect_uri}&"
-            f"response_type=code&"
-            f"scope={'+'.join(scopes)}&"
-            f"access_type=offline&"
-            f"prompt=consent&"
-            f"state={session_id}"
+        query = urlencode(
+            {
+                "client_id": client_id,
+                "redirect_uri": self.redirect_uri,
+                "response_type": "code",
+                "scope": " ".join(scopes),
+                "access_type": "offline",
+                "prompt": "consent",
+                "state": self.new_state(session_id),
+            },
+            quote_via=quote,
         )
+        auth_url = f"https://accounts.google.com/o/oauth2/v2/auth?{query}"
         return auth_url
 
     async def exchange_code_for_token(self, code: str, session_id: str) -> bool:

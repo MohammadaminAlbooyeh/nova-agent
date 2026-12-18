@@ -72,7 +72,11 @@ async def test_get_auth_url(oauth_service):
     assert "accounts.google.com" in auth_url
     assert "client_id" in auth_url
     assert "scope" in auth_url
-    assert f"state={session_id}" in auth_url
+    # the state is an opaque one-time value, not the session id itself
+    assert f"state={session_id}" not in auth_url
+    from urllib.parse import parse_qs, urlparse
+    state = parse_qs(urlparse(auth_url).query)["state"][0]
+    assert oauth_service.consume_state(state) == session_id
 
 
 @pytest.mark.asyncio
@@ -184,3 +188,31 @@ async def test_token_encryption():
 
     assert encrypted != plaintext
     assert real_repo.encryption.decrypt(encrypted) == plaintext
+
+
+def test_oauth_state_is_single_use_and_unforgeable(oauth_service):
+    state = oauth_service.new_state("sess_a")
+    assert oauth_service.consume_state("sess_a") is None  # a raw session id is not a state
+    assert oauth_service.consume_state("made-up") is None
+    assert oauth_service.consume_state(state) == "sess_a"
+    assert oauth_service.consume_state(state) is None  # replay
+
+
+def test_oauth_state_expires(oauth_service, monkeypatch):
+    import time
+    state = oauth_service.new_state("sess_b")
+    real = time.monotonic()
+    monkeypatch.setattr(time, "monotonic", lambda: real + 601)
+    assert oauth_service.consume_state(state) is None
+
+
+def test_callback_rejects_an_unknown_state(monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    monkeypatch.delenv("API_AUTH_TOKEN", raising=False)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/oauth/callback/gmail", json={"code": "c", "session_id": "forged", "provider": "gmail"}
+        )
+    assert response.status_code == 400

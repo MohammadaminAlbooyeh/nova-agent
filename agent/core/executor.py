@@ -1,4 +1,5 @@
 from agent.utils.logger import get_logger
+from agent.utils.redact import truncate
 
 logger = get_logger(__name__)
 
@@ -27,7 +28,7 @@ class Executor:
         # steps are intermediate tool calls whose raw output is noise to a
         # chat user. The full trace is still logged above for debugging.
         for description, result in results:
-            logger.info(f"Step: {description}\nResult: {result}")
+            logger.info(f"Step: {description}\nResult: {truncate(result)}")
         return results[-1][1] if results else ""
 
     async def execute_tool(self, tool_name: str, params: dict = None) -> str:
