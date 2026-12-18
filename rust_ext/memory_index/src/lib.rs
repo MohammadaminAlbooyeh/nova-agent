@@ -1,5 +1,6 @@
 //! Python bindings for memory retrieval and embedding helpers.
 
+mod consolidate;
 mod embedding;
 mod retrieval;
 
@@ -26,6 +27,25 @@ fn rank(
         .map(|(key, text, timestamp, access_count)| retrieval::Entry { key, text, timestamp, access_count })
         .collect();
     Ok(retrieval::rank(strategy, query, &entries, now, limit))
+}
+
+/// Keys to delete so each distinct value keeps one memory. `entries` are
+/// `(key, serialized_value, timestamp_seconds, access_count)`.
+#[pyfunction]
+fn duplicates(entries: Vec<(String, String, f64, u64)>) -> Vec<String> {
+    consolidate::duplicates(
+        entries
+            .into_iter()
+            .map(|(key, value, timestamp, access_count)| consolidate::DedupeEntry { key, value, timestamp, access_count })
+            .collect(),
+    )
+}
+
+/// The `overflow` keys to prune first. `entries` are
+/// `(key, access_count, last_accessed_seconds)`.
+#[pyfunction]
+fn prune(entries: Vec<(String, u64, f64)>, overflow: usize) -> Vec<String> {
+    consolidate::prune(entries, overflow)
 }
 
 /// Least-recently-used cache of embeddings.
@@ -69,5 +89,7 @@ fn stable_embedding(text: &str, dim: usize) -> Vec<f64> {
 fn memory_index(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(rank, m)?)?;
     m.add_function(wrap_pyfunction!(stable_embedding, m)?)?;
+    m.add_function(wrap_pyfunction!(duplicates, m)?)?;
+    m.add_function(wrap_pyfunction!(prune, m)?)?;
     m.add_class::<EmbeddingCache>()
 }

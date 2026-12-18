@@ -2,7 +2,7 @@ import json
 import os
 from datetime import datetime
 from typing import Dict, List, Any, Optional, Tuple
-from agent.memory.retrieval_strategy import Memory, StrategySelector
+from agent.memory.retrieval_strategy import Memory, StrategySelector, _epoch, memory_index
 from agent.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -68,28 +68,13 @@ class LongTermMemory:
         return {"duplicates_removed": duplicates_removed, "pruned": pruned}
 
     async def _dedupe(self) -> int:
-        seen_values: Dict[str, str] = {}  # serialized value -> key to keep
-        to_remove = []
-
-        for key, memory in sorted(self._storage.items(), key=lambda kv: kv[1].timestamp):
-            serialized = json.dumps(memory.value, sort_keys=True, default=str)
-            existing_key = seen_values.get(serialized)
-            if existing_key is None:
-                seen_values[serialized] = key
-                continue
-
-            existing = self._storage[existing_key]
-            # Keep whichever duplicate has been used more; the other is
-            # pure redundancy.
-            if memory.access_count > existing.access_count:
-                to_remove.append(existing_key)
-                seen_values[serialized] = key
-            else:
-                to_remove.append(key)
-
+        entries = [
+            (key, json.dumps(m.value, sort_keys=True, default=str), _epoch(m.timestamp), m.access_count)
+            for key, m in self._storage.items()
+        ]
+        to_remove = memory_index.duplicates(entries)
         for key in to_remove:
             await self._remove(key)
-
         return len(to_remove)
 
     async def _prune_to_limit(self) -> int:
@@ -97,13 +82,10 @@ class LongTermMemory:
         if overflow <= 0:
             return 0
 
-        def score(memory: Memory) -> tuple:
-            # Lower score = pruned first: rarely accessed, long untouched.
-            return (memory.access_count, memory.last_accessed)
-
-        ranked = sorted(self._storage.values(), key=score)
-        for memory in ranked[:overflow]:
-            await self._remove(memory.key)
+        # Lowest score first: rarely accessed, long untouched.
+        entries = [(key, m.access_count, _epoch(m.last_accessed)) for key, m in self._storage.items()]
+        for key in memory_index.prune(entries, overflow):
+            await self._remove(key)
 
         return overflow
 

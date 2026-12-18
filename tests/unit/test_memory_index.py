@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 
+import memory_index
 import pytest
 
 from agent.memory.embedding_service import EmbeddingCache, LocalEmbeddingProvider
@@ -55,3 +56,30 @@ def test_fallback_embedding_is_stable():
     assert first == provider._fallback_embedding("hello")
     assert first != provider._fallback_embedding("world")
     assert len(first) == 384
+
+
+def test_duplicates_keep_the_older_entry_on_a_tie():
+    entries = [("new", "v", 2.0, 0), ("old", "v", 1.0, 0), ("other", "w", 3.0, 0)]
+    assert memory_index.duplicates(entries) == ["new"]
+
+
+def test_duplicates_keep_the_more_accessed_entry():
+    assert memory_index.duplicates([("old", "v", 1.0, 0), ("new", "v", 2.0, 5)]) == ["old"]
+
+
+def test_prune_picks_rarely_used_then_stalest():
+    entries = [("hot", 9, 1.0), ("stale", 0, 1.0), ("fresh", 0, 5.0)]
+    assert memory_index.prune(entries, 2) == ["stale", "fresh"]
+
+
+@pytest.mark.asyncio
+async def test_long_term_memory_consolidates_duplicates_and_prunes(tmp_path):
+    from agent.memory.long_term_memory import LongTermMemory
+
+    mem = LongTermMemory(storage_path=str(tmp_path / "m.json"), max_memories=2)
+    for key, value in [("a", "same"), ("b", "same"), ("c", "x"), ("d", "y")]:
+        mem._storage[key] = Memory(key=key, value=value)
+    mem.retrieve("d")  # d is used, so it survives pruning
+    result = await mem.consolidate()
+    assert result == {"duplicates_removed": 1, "pruned": 1}
+    assert len(mem._storage) == 2 and "d" in mem._storage
