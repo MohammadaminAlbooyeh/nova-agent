@@ -45,6 +45,7 @@ The application is Python. Rust is used for a few focused extensions, built with
 | [rust_ext/email_guard](rust_ext/email_guard) | Decides which emails the agent may answer; extracts message text and strips HTML | `gmail_reply_candidates`, `gmail_reply` |
 | [rust_ext/html_parse](rust_ext/html_parse) | Parses untrusted HTML (html5ever): page text, CSS selectors, search-result parsing, de-duplication and ranking | `web_scraper`, `web_search` |
 | [rust_ext/memory_index](rust_ext/memory_index) | Ranks stored memories (keyword, recency, decay), LRU embedding cache, deterministic fallback embedding | agent long-term memory, `EmbeddingService` |
+| [rust_ext/doc_parse](rust_ext/doc_parse) | Extracts text from PDF and DOCX files (untrusted binary input) | `POST /documents/upload`, `file_reader` |
 | [rust_ext/wasm_sandbox](rust_ext/wasm_sandbox) | Runs Python code in WebAssembly, hosted by `wasmtime` | `code_executor` tool |
 
 | Written in Python | Contents |

@@ -14,7 +14,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: Build Rust extensions
-        run: pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard ./rust_ext/email_guard ./rust_ext/html_parse ./rust_ext/memory_index ./rust_ext/wasm_sandbox
+        run: pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard ./rust_ext/email_guard ./rust_ext/html_parse ./rust_ext/memory_index ./rust_ext/wasm_sandbox ./rust_ext/doc_parse
       - name: Fetch the Python WASI build
         run: python scripts/fetch_python_wasi.py
       - name: Run Rust tests
@@ -27,5 +27,6 @@ jobs:
           cargo test --manifest-path rust_ext/email_guard/Cargo.toml
           cargo test --manifest-path rust_ext/html_parse/Cargo.toml
           cargo test --manifest-path rust_ext/memory_index/Cargo.toml
+          cargo test --manifest-path rust_ext/doc_parse/Cargo.toml
       - name: Run tests
         run: pytest tests/ -v

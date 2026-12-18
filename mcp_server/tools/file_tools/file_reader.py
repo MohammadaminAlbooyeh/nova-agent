@@ -2,6 +2,20 @@ import io
 from mcp_server.tools.base_tool import BaseTool
 from mcp_server.utils.workspace import guard, workspace_dir
 
+try:
+    import doc_parse  # Rust extension: pip install ./rust_ext/doc_parse
+except ImportError:
+    doc_parse = None
+
+
+def _doc_parse():
+    if doc_parse is None:
+        raise RuntimeError(
+            "the doc_parse extension is not installed "
+            "(run: pip install ./rust_ext/doc_parse)"
+        )
+    return doc_parse
+
 
 class FileReaderTool(BaseTool):
     def __init__(self):
@@ -40,13 +54,7 @@ class FileReaderTool(BaseTool):
 
                 return pd.read_csv(source).to_string()
             elif format == "pdf":
-                from pypdf import PdfReader
-
-                return "\n".join(
-                    page.extract_text() for page in PdfReader(source).pages
-                )
+                return _doc_parse().extract_pdf(source.read())
             elif format == "docx":
-                from docx import Document
-
-                return "\n".join(p.text for p in Document(source).paragraphs)
+                return _doc_parse().extract_docx(source.read())
             return "Unsupported format"
