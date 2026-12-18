@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, input, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import {
   LucideCalculator,
-  LucideChevronRight,
+  LucideArrowUpRight,
   LucideClock,
   LucideCode2,
   LucideDatabase,
@@ -46,21 +46,24 @@ function timeAgo(iso: string): string {
 
 @Component({
   selector: 'app-companion-panel',
-  imports: [RouterLink, LucideDynamicIcon, LucideChevronRight, LucideClock],
+  imports: [RouterLink, LucideDynamicIcon, LucideArrowUpRight, LucideClock],
   template: `
     <div class="companion-panel">
-      <div class="companion-hero">
-        <div class="companion-hero__text">
+      <header class="companion-hero">
           <h2>Your local agent</h2>
-          <span class="status-pill">
+          <span class="status-pill" role="status">
             <span class="dot" [class]="statusView().dotClass"></span>
             {{ statusView().label }}
           </span>
-        </div>
-      </div>
+      </header>
 
-      <div class="card">
-        <h3 style="margin-top: 0">Enabled tools</h3>
+      <section class="companion-card">
+        <div class="companion-card__header">
+          <h2>Enabled tools</h2>
+          <a routerLink="/settings" aria-label="Manage tools in Settings" title="Manage tools in Settings">
+            <svg lucideArrowUpRight [size]="16"></svg>
+          </a>
+        </div>
         <ul class="companion-list">
           @for (tool of enabledTools().slice(0, 5); track tool) {
             <li class="companion-list-item">
@@ -71,23 +74,22 @@ function timeAgo(iso: string): string {
                 <div class="companion-list-item__title">{{ tool }}</div>
                 <div class="companion-list-item__sub">{{ category(tool) }}</div>
               </div>
-              <span class="companion-list-item__status" style="color: var(--color-success)">
-                <span class="dot dot-success"></span> Enabled
-              </span>
-              <svg lucideChevronRight [size]="14" class="companion-list-item__chevron"></svg>
+              <span class="dot dot-success" aria-hidden="true"></span>
             </li>
           }
         </ul>
-        <p class="hint" style="margin-top: 10px">
-          {{ enabledTools().length }} of {{ totalTools }} tools enabled.
-          <a routerLink="/settings">Manage in Settings</a>
-        </p>
-      </div>
+        <p class="companion-card__hint">{{ enabledTools().length }} of {{ totalTools }} tools enabled</p>
+      </section>
 
-      <div class="card">
-        <h3 style="margin-top: 0">Recent activity</h3>
+      <section class="companion-card">
+        <div class="companion-card__header">
+          <h2>Recent activity</h2>
+          <a routerLink="/monitoring" aria-label="View activity" title="View activity">
+            <svg lucideArrowUpRight [size]="16"></svg>
+          </a>
+        </div>
         @if (recent().length === 0) {
-          <p class="hint">No recent activity yet. Run a task to see it here.</p>
+          <p class="companion-card__hint">No recent activity yet.</p>
         } @else {
           <ul class="companion-list">
             @for (exec of recent(); track exec.id) {
@@ -102,7 +104,7 @@ function timeAgo(iso: string): string {
             }
           </ul>
         }
-      </div>
+      </section>
     </div>
   `,
 })
