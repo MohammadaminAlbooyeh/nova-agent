@@ -1,10 +1,14 @@
 import json
-import os
 import hashlib
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any
 from agent.utils.logger import get_logger
 from mcp_server.tools.web_tools.search_parser import SearchResultSet
+
+try:
+    import search_cache  # Rust extension: pip install ./rust_ext/search_cache
+except ImportError:
+    search_cache = None
 
 logger = get_logger(__name__)
 
@@ -32,38 +36,31 @@ class SearchCacheBase:
 
 
 class FileSearchCache(SearchCacheBase):
+    """On-disk cache; the files, keys and expiry are handled by Rust."""
+
     def __init__(self, cache_dir: str = "./cache/search", ttl_hours: int = 24):
         super().__init__(ttl_hours)
+        if search_cache is None:
+            raise RuntimeError(
+                "the search_cache extension is not installed "
+                "(run: pip install ./rust_ext/search_cache)"
+            )
         self.cache_dir = cache_dir
-        os.makedirs(cache_dir, exist_ok=True)
+        self._files = search_cache.FileCache(cache_dir, self.ttl_seconds)
 
-    def _get_cache_path(self, query: str, num_results: int) -> str:
-        cache_key = self._get_cache_key(query, num_results)
-        return os.path.join(self.cache_dir, f"{cache_key}.json")
+    def _get_cache_key(self, query: str, num_results: int) -> str:
+        return search_cache.cache_key(query, num_results)
 
     async def has(self, query: str, num_results: int) -> bool:
-        path = self._get_cache_path(query, num_results)
-        if not os.path.exists(path):
-            return False
-
-        try:
-            with open(path, "r") as f:
-                data = json.load(f)
-                cached_time = datetime.fromisoformat(data.get("cached_at", ""))
-                age_seconds = (datetime.now() - cached_time).total_seconds()
-                return age_seconds < self.ttl_seconds
-        except Exception:
-            return False
+        return self._files.has(self._get_cache_key(query, num_results))
 
     async def get(self, query: str, num_results: int) -> Optional[SearchResultSet]:
-        if not await self.has(query, num_results):
+        text = self._files.get(self._get_cache_key(query, num_results))
+        if text is None:
             return None
 
         try:
-            path = self._get_cache_path(query, num_results)
-            with open(path, "r") as f:
-                data = json.load(f)
-
+            data = json.loads(text)
             results = [
                 {
                     "url": r["url"],
@@ -89,8 +86,6 @@ class FileSearchCache(SearchCacheBase):
 
     async def put(self, query: str, num_results: int, results: SearchResultSet) -> bool:
         try:
-            path = self._get_cache_path(query, num_results)
-
             data = {
                 "query": results.query,
                 "results": [
@@ -109,10 +104,7 @@ class FileSearchCache(SearchCacheBase):
                 "search_time_ms": results.search_time_ms,
                 "cached_at": datetime.now().isoformat(),
             }
-
-            with open(path, "w") as f:
-                json.dump(data, f, indent=2)
-
+            self._files.put(self._get_cache_key(query, num_results), json.dumps(data, indent=2))
             return True
         except Exception as e:
             logger.error(f"Failed to save to cache: {e}")
@@ -120,9 +112,7 @@ class FileSearchCache(SearchCacheBase):
 
     async def clear(self) -> bool:
         try:
-            for file in os.listdir(self.cache_dir):
-                if file.endswith(".json"):
-                    os.remove(os.path.join(self.cache_dir, file))
+            self._files.clear()
             return True
         except Exception as e:
             logger.error(f"Failed to clear cache: {e}")

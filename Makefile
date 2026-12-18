@@ -2,7 +2,7 @@
 
 install:
 	pip install -r requirements.txt
-	pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard ./rust_ext/email_guard ./rust_ext/html_parse ./rust_ext/memory_index ./rust_ext/wasm_sandbox ./rust_ext/doc_parse
+	pip install ./rust_ext/calculator ./rust_ext/vector_search ./rust_ext/sql_guard ./rust_ext/fs_guard ./rust_ext/web_guard ./rust_ext/email_guard ./rust_ext/html_parse ./rust_ext/memory_index ./rust_ext/wasm_sandbox ./rust_ext/search_cache ./rust_ext/doc_parse
 	python scripts/fetch_python_wasi.py
 
 dev:
