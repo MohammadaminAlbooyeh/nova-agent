@@ -1,0 +1,30 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /frontend-angular
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: cargo
+    directories:
+      - /rust_ext/calculator
+      - /rust_ext/vector_search
+      - /rust_ext/sql_guard
+      - /rust_ext/fs_guard
+      - /rust_ext/web_guard
+      - /rust_ext/email_guard
+      - /rust_ext/html_parse
+      - /rust_ext/memory_index
+      - /rust_ext/wasm_sandbox
+      - /rust_ext/doc_parse
+      - /rust_ext/search_cache
+      - /rust_ext/data_format
+      - /rust_ext/fernet_crypto
+    schedule: { interval: weekly }
