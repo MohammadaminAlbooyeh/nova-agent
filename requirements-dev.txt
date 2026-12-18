@@ -1,6 +1,6 @@
 -r requirements.txt
 
-pytest>=8.0.0
+pytest>=9.2.0
 pytest-asyncio>=0.23.0
 # interoperability tests for fernet_crypto
 cryptography>=42.0.0
