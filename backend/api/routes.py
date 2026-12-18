@@ -1,14 +1,16 @@
 import json
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from backend.api.schemas import (
     TaskCreate, TaskResponse, AgentRunRequest, AgentRunResponse,
     ToolResponse, ExecutionResponse,
 )
 from backend.api.dependencies import get_agent_service, get_task_service
+from agent.core.policy import AgentPolicy, PolicyViolation
 from backend.services.agent_service import AgentService
 from backend.services.task_service import TaskService
+from backend.security import DEFAULT_FORBIDDEN_TOOLS, effective_policy, locked_tools, max_upload_bytes
 from backend.utils.document_parser import extract_text, SUPPORTED_EXTENSIONS
 from backend.utils.helpers import generate_id
 from backend.utils.logger import get_logger
@@ -31,16 +33,16 @@ _settings_store = {
     "llmProvider": "openai",
     "maxSteps": 20,
     "theme": "light",
-    "forbiddenTools": ["code_executor", "test_runner"],
+    "forbiddenTools": list(DEFAULT_FORBIDDEN_TOOLS),
     "allowedDomains": [],
 }
 
 
 class SettingsUpdate(BaseModel):
     llmProvider: str = "openai"
-    maxSteps: int = 20
+    maxSteps: int = Field(20, ge=1, le=200)
     theme: str = "light"
-    forbiddenTools: list[str] = ["code_executor", "test_runner"]
+    forbiddenTools: list[str] = Field(default_factory=lambda: list(DEFAULT_FORBIDDEN_TOOLS))
     allowedDomains: list[str] = []
 
 
@@ -78,12 +80,11 @@ async def run_agent(
             "api_key": request.api_key,
             "model": request.model,
         },
-        "policy": {
-            "max_steps": _settings_store.get("maxSteps", 20),
-            "forbidden_tools": _settings_store.get("forbiddenTools", ["code_executor", "test_runner"]),
-            "allowed_domains": _settings_store.get("allowedDomains") or None,
-            **(request.policy.model_dump(exclude_none=True) if request.policy else {}),
-        },
+        # The request can only tighten the server-side policy, never loosen it.
+        "policy": effective_policy(
+            _settings_store,
+            request.policy.model_dump(exclude_none=True) if request.policy else None,
+        ),
     }
 
     result = await agent_service.run_task(request.task, request.workflow, config)
@@ -211,6 +212,10 @@ async def execute_tool(
         tools = await agent_service.get_tools()
         if tool_name not in {t.name for t in tools}:
             raise HTTPException(status_code=404, detail=f"Tool '{tool_name}' not found")
+        try:
+            AgentPolicy(effective_policy(_settings_store)).check_tool_call(tool_name, params)
+        except PolicyViolation as e:
+            raise HTTPException(status_code=403, detail=str(e))
         result = await agent_service.orchestrator.agent.mcp_client.call_tool(tool_name, params)
         status = "success"
     except HTTPException:
@@ -275,8 +280,11 @@ async def update_settings(settings: SettingsUpdate):
         }
         ```
     """
-    _settings_store.update(settings.model_dump())
-    logger.info(f"Settings updated: {settings.model_dump()}")
+    update = settings.model_dump()
+    # Tools that run outside any sandbox cannot be enabled through the API.
+    update["forbiddenTools"] = sorted(set(update["forbiddenTools"]) | locked_tools())
+    _settings_store.update(update)
+    logger.info(f"Settings updated: {update}")
     return _settings_store
 
 
@@ -301,7 +309,10 @@ async def upload_document(
             detail=f"Unsupported file type '{ext}'. Supported: {sorted(SUPPORTED_EXTENSIONS)}",
         )
 
-    content = await file.read()
+    limit = max_upload_bytes()
+    content = await file.read(limit + 1)
+    if len(content) > limit:
+        raise HTTPException(status_code=413, detail=f"File too large (limit {limit} bytes)")
     try:
         text = extract_text(file.filename, content)
     except Exception as e:

@@ -3,7 +3,7 @@ import os
 import uvicorn
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
-from fastapi import FastAPI, Response
+from fastapi import Depends, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
@@ -12,6 +12,7 @@ from backend.api.routes import router
 from backend.api.sessions import router as sessions_router
 from backend.api.oauth_routes import router as oauth_router
 from backend.api.middleware import setup_middleware
+from backend.security import allowed_origins, check_startup, enforce_rate_limit, require_auth
 from backend.models.database import init_db
 from backend.utils.config import AppConfig
 from backend.utils.logger import get_logger
@@ -38,6 +39,10 @@ async def _session_cleanup_loop():
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
+    warning = check_startup()
+    if warning:
+        logger.warning(warning)
+
     logger.info("Initializing database ")
     init_db()
 
@@ -102,16 +107,19 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    # Explicit origins only (CORS_ALLOWED_ORIGINS); "*" together with
+    # credentials would let any website drive the API from a visitor's browser.
+    allow_origins=allowed_origins(),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-API-Key"],
 )
 
 setup_middleware(app)
-app.include_router(router, prefix="/api")
-app.include_router(sessions_router, prefix="/api")
-app.include_router(oauth_router, prefix="/api")
+_protected = [Depends(require_auth), Depends(enforce_rate_limit)]
+app.include_router(router, prefix="/api", dependencies=_protected)
+app.include_router(sessions_router, prefix="/api", dependencies=_protected)
+app.include_router(oauth_router, prefix="/api", dependencies=_protected)
 
 
 @app.get("/metrics")

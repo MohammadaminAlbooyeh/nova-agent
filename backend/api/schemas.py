@@ -26,6 +26,8 @@ class AgentPolicyRequest(BaseModel):
     forbidden_tools: Optional[list[str]] = None
     forbidden_actions: Optional[dict[str, list[str]]] = None
     allowed_domains: Optional[list[str]] = None
+    # Tools that need explicit approval (e.g. gmail_sender); only the client can grant it.
+    approved_tools: Optional[list[str]] = None
 
 
 class AgentRunRequest(BaseModel):
