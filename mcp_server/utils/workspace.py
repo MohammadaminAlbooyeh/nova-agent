@@ -1,4 +1,7 @@
-"""The optional MCP_WORKSPACE_DIR restriction, enforced by Rust `fs_guard`."""
+"""The workspace the file tools are confined to, enforced by Rust `fs_guard`.
+
+The file tools are confined by default: to MCP_WORKSPACE_DIR if set, otherwise to
+./workspace. Only MCP_UNRESTRICTED_FILES=true lifts the restriction."""
 
 import os
 from typing import Optional
@@ -10,8 +13,16 @@ except ImportError:
 
 
 def workspace_dir() -> Optional[str]:
-    """The directory the file tools are confined to, or None."""
-    return os.getenv("MCP_WORKSPACE_DIR") or None
+    """The directory the file tools are confined to, or None if the operator
+    explicitly opted out with MCP_UNRESTRICTED_FILES=true."""
+    configured = os.getenv("MCP_WORKSPACE_DIR")
+    if configured:
+        return configured
+    if os.getenv("MCP_UNRESTRICTED_FILES", "").strip().lower() in ("1", "true", "yes", "on"):
+        return None
+    default = os.path.abspath("workspace")
+    os.makedirs(default, exist_ok=True)
+    return default
 
 
 def guard():

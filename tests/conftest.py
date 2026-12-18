@@ -17,6 +17,14 @@ def dummy_llm_api_keys():
 
 
 @pytest.fixture(autouse=True, scope="session")
+def unrestricted_files_by_default():
+    """The file tools are confined to ./workspace in production; the older tests
+    read files from tmp dirs, so they opt out. Sandbox tests set
+    MCP_WORKSPACE_DIR themselves and test_workspace_default checks the default."""
+    os.environ.setdefault("MCP_UNRESTRICTED_FILES", "true")
+
+
+@pytest.fixture(autouse=True, scope="session")
 def dummy_encryption_key():
     """Provide a throwaway key for tests that encrypt OAuth tokens."""
     os.environ.setdefault("ENCRYPTION_KEY", Fernet.generate_key().decode())

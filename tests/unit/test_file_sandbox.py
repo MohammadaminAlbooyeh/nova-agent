@@ -51,3 +51,27 @@ async def test_fails_closed_without_the_extension(sandbox, monkeypatch):
     monkeypatch.setattr(workspace, "fs_guard", None)
     result = await FileReaderTool().execute(path="anything")
     assert result.startswith("Rejected:")
+
+
+@pytest.fixture
+def default_workspace(tmp_path, monkeypatch):
+    """No MCP_WORKSPACE_DIR and no opt-out: the default must confine the tools."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("MCP_WORKSPACE_DIR", raising=False)
+    monkeypatch.delenv("MCP_UNRESTRICTED_FILES", raising=False)
+    (tmp_path / "secret.txt").write_text("SECRET")
+    return tmp_path
+
+
+async def test_files_are_confined_to_workspace_by_default(default_workspace):
+    assert workspace.workspace_dir() == str(default_workspace / "workspace")
+    assert (await FileReaderTool().execute(path="../secret.txt")).startswith("Rejected:")
+    assert (await FileReaderTool().execute(path=str(default_workspace / "secret.txt"))).startswith("Rejected:")
+    await FileWriterTool().execute(path="ok.txt", content="fine")
+    assert (default_workspace / "workspace" / "ok.txt").read_text() == "fine"
+
+
+async def test_the_restriction_can_be_lifted_explicitly(default_workspace, monkeypatch):
+    monkeypatch.setenv("MCP_UNRESTRICTED_FILES", "true")
+    assert workspace.workspace_dir() is None
+    assert await FileReaderTool().execute(path=str(default_workspace / "secret.txt")) == "SECRET"

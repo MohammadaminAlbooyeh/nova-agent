@@ -29,7 +29,12 @@ class EncryptionUtil:
 
         if isinstance(self.key, bytes):
             self.key = self.key.decode()
-        self.cipher = fernet_crypto.Fernet(self.key)
+        # Key rotation: ENCRYPTION_KEY encrypts; ENCRYPTION_KEY_PREVIOUS
+        # (comma separated, optional) can still decrypt older values. Run
+        # scripts/rotate_encryption_key.py to re-encrypt what is stored, then
+        # remove the old key.
+        previous = [k.strip() for k in os.getenv("ENCRYPTION_KEY_PREVIOUS", "").split(",") if k.strip()]
+        self.cipher = fernet_crypto.MultiFernet([self.key, *previous])
 
     def encrypt(self, data: str) -> str:
         if isinstance(data, str):
@@ -40,6 +45,10 @@ class EncryptionUtil:
         if isinstance(encrypted_data, bytes):
             encrypted_data = encrypted_data.decode()
         return self.cipher.decrypt(encrypted_data).decode()
+
+    def rotate(self, encrypted_data: str) -> str:
+        """The same value re-encrypted under the current key."""
+        return self.cipher.rotate(encrypted_data)
 
     @staticmethod
     def generate_key() -> str:

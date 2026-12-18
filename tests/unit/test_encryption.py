@@ -41,3 +41,59 @@ def test_bad_key_and_missing_key(monkeypatch):
     monkeypatch.delenv("ENCRYPTION_KEY", raising=False)
     with pytest.raises(ValueError):
         EncryptionUtil()
+
+
+def test_rotation_decrypts_old_values_and_re_encrypts_under_the_new_key(monkeypatch):
+    old_key, new_key = EncryptionUtil.generate_key(), EncryptionUtil.generate_key()
+    stored = EncryptionUtil(old_key).encrypt("refresh-token")
+
+    monkeypatch.setenv("ENCRYPTION_KEY_PREVIOUS", old_key)
+    util = EncryptionUtil(new_key)
+    assert util.decrypt(stored) == "refresh-token"
+    rotated = util.rotate(stored)
+
+    monkeypatch.delenv("ENCRYPTION_KEY_PREVIOUS")
+    assert EncryptionUtil(new_key).decrypt(rotated) == "refresh-token"
+    with pytest.raises(ValueError):
+        EncryptionUtil(new_key).decrypt(stored)  # old key gone: unreadable
+
+
+def test_new_values_use_the_new_key(monkeypatch):
+    old_key, new_key = EncryptionUtil.generate_key(), EncryptionUtil.generate_key()
+    monkeypatch.setenv("ENCRYPTION_KEY_PREVIOUS", old_key)
+    token = EncryptionUtil(new_key).encrypt("x")
+    monkeypatch.delenv("ENCRYPTION_KEY_PREVIOUS")
+    assert EncryptionUtil(new_key).decrypt(token) == "x"
+
+
+def test_rotate_script_re_encrypts_stored_rows(monkeypatch, tmp_path):
+    import importlib.util
+    from backend.models.database import get_session, init_db
+    from backend.models.oauth_client_credentials import OAuthClientCredentialsModel
+
+    init_db()
+    old_key, new_key = EncryptionUtil.generate_key(), EncryptionUtil.generate_key()
+    db = get_session()
+    row = OAuthClientCredentialsModel(
+        session_id="rot_test", provider="gmail", client_id="cid",
+        client_secret=EncryptionUtil(old_key).encrypt("shh"),
+    )
+    db.add(row)
+    db.commit()
+    row_id = row.id
+    db.close()
+
+    monkeypatch.setenv("ENCRYPTION_KEY_PREVIOUS", old_key)
+    spec = importlib.util.spec_from_file_location("rotate_script", "scripts/rotate_encryption_key.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    done, failed = script.rotate(EncryptionUtil(new_key))
+    assert done >= 1
+
+    monkeypatch.delenv("ENCRYPTION_KEY_PREVIOUS")
+    db = get_session()
+    stored = db.get(OAuthClientCredentialsModel, row_id)
+    assert EncryptionUtil(new_key).decrypt(stored.client_secret) == "shh"
+    db.delete(stored)
+    db.commit()
+    db.close()
