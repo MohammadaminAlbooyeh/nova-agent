@@ -120,7 +120,19 @@ impl Workspace {
                 ));
             }
         }
-        self.dir.copy(&src, &self.dir, &dst).map(|_| ())
+        if self.dir.symlink_metadata(&dst).is_ok() {
+            self.require_file(&dst)?;
+        }
+        // Not `Dir::copy`: on some platforms it resolves the destination outside
+        // the directory handle, so `../x` or a symlinked directory escaped the
+        // workspace. Opening both ends through the handle keeps them inside.
+        let mut input = self.dir.open(&src)?;
+        let permissions = input.metadata()?.permissions();
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        let mut output = self.dir.open_with(&dst, &options)?;
+        io::copy(&mut input, &mut output)?;
+        output.set_permissions(permissions)
     }
 
     pub fn rename(&self, src: &str, dst: &str) -> io::Result<()> {
@@ -196,6 +208,40 @@ mod tests {
         assert!(ws.mkdir("../new").is_err());
         assert_eq!(fs::read(&secret).unwrap(), b"top secret");
         assert!(!tmp.path().join("new").exists());
+    }
+
+    #[test]
+    fn copy_and_move_destinations_cannot_escape() {
+        let (tmp, ws) = setup();
+        ws.write("a", b"data", false).unwrap();
+        symlink(tmp.path(), tmp.path().join("ws/dir_link")).unwrap();
+        symlink(tmp.path().join("secret"), tmp.path().join("ws/file_link")).unwrap();
+        let outside = tmp.path().join("abs_out");
+
+        for dst in ["../out", "dir_link/out", "dir_link", "file_link", outside.to_str().unwrap()] {
+            assert!(ws.copy("a", dst).is_err(), "copy to {dst}");
+        }
+        // Moving onto a link replaces the link itself (inside the workspace);
+        // moving *through* a link or out by path must fail.
+        for dst in ["../out", "dir_link/out", outside.to_str().unwrap()] {
+            assert!(ws.rename("a", dst).is_err(), "move to {dst}");
+        }
+        assert!(!tmp.path().join("out").exists());
+        assert!(!outside.exists());
+        assert_eq!(fs::read(tmp.path().join("secret")).unwrap(), b"top secret");
+        assert_eq!(fs::read(tmp.path().join("ws/a")).unwrap(), b"data");
+    }
+
+    #[test]
+    fn copy_keeps_content_and_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let (tmp, ws) = setup();
+        ws.write("a", b"data", false).unwrap();
+        fs::set_permissions(tmp.path().join("ws/a"), fs::Permissions::from_mode(0o640)).unwrap();
+        ws.copy("a", "b").unwrap();
+        assert_eq!(fs::read(tmp.path().join("ws/b")).unwrap(), b"data");
+        let mode = fs::metadata(tmp.path().join("ws/b")).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o640);
     }
 
     #[test]

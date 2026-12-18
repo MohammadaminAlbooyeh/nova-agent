@@ -1,3 +1,5 @@
+from agent.utils.doc_isolation import extract_pdf_isolated
+
 try:
     import doc_parse  # Rust extension: pip install ./rust_ext/doc_parse
 except ImportError:
@@ -19,7 +21,8 @@ def extract_text(filename: str, content: bytes) -> str:
                 "(run: pip install ./rust_ext/doc_parse)"
             )
         if lower.endswith(".pdf"):
-            return doc_parse.extract_pdf(bytes(content))
+            # In a child process: a hostile PDF must not be able to crash this one.
+            return extract_pdf_isolated(content)
         return doc_parse.extract_docx(bytes(content))
 
     raise ValueError(f"Unsupported file type: {filename}")

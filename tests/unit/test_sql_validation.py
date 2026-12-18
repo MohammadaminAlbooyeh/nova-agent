@@ -108,3 +108,53 @@ async def test_db_writer_rejects_injected_where():
         table="tasks", data={"name": "x"}, mode="update", where="1=1; DROP TABLE tasks"
     )
     assert result.startswith("Rejected: WHERE clause")
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        # a SELECT that deletes, updates or inserts through a CTE
+        "WITH x AS (DELETE FROM tasks RETURNING *) SELECT * FROM x",
+        "WITH x AS (UPDATE tasks SET a = 1 RETURNING *) SELECT * FROM x",
+        "SELECT * FROM (WITH x AS (DELETE FROM tasks RETURNING *) SELECT * FROM x) t",
+        # creates a table
+        "SELECT * INTO newtab FROM tasks",
+        # file access, extension loading, sleeping, system catalogs
+        "SELECT pg_read_file('/etc/passwd')",
+        "SELECT pg_sleep(100)",
+        "SELECT load_extension('evil')",
+        "SELECT readfile('/etc/passwd')",
+        "SELECT * FROM pg_authid",
+        "SELECT * FROM pg_catalog.pg_shadow",
+        "SELECT randomblob(1000000000)",
+        # classic injection payloads
+        "SELECT * FROM tasks WHERE id = 1 OR 1=1; DROP TABLE tasks",
+        "'; DROP TABLE tasks;--",
+        "SELECT * FROM tasks WHERE name = '' OR '1'='1' --",
+        "SELECT * FROM tasks UNION ALL SELECT * FROM sessions",
+        "SELECT * FROM tasks /*!50000 UNION SELECT 1*/",
+        "INSERT INTO tasks SELECT * FROM oauth_tokens",
+        "EXPLAIN ANALYZE DELETE FROM tasks",
+        "COPY tasks TO '/tmp/x'",
+        "SELECT * FROM tasks\x00; DROP TABLE tasks",
+    ],
+)
+def test_injection_payloads_are_rejected(query):
+    assert not validators.validate_sql_query(query)
+
+
+@pytest.mark.parametrize(
+    "condition",
+    ["id = pg_sleep(5)", "name = load_extension('x')", "id IN (SELECT id FROM pg_authid)", "1=1; DROP TABLE tasks"],
+)
+def test_dangerous_where_conditions_are_rejected(condition):
+    assert not validators.validate_where_clause(condition)
+
+
+def test_ordinary_queries_still_pass():
+    for query in [
+        "SELECT count(*), lower(name) FROM tasks GROUP BY name",
+        "WITH recent AS (SELECT * FROM tasks WHERE id > 5) SELECT * FROM recent",
+        "SELECT * FROM tasks WHERE name LIKE 'pg_%'",
+    ]:
+        assert validators.validate_sql_query(query), query

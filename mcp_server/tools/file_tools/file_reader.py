@@ -1,5 +1,6 @@
 import io
 from mcp_server.tools.base_tool import BaseTool
+from agent.utils.doc_isolation import extract_pdf_isolated
 from mcp_server.utils.workspace import guard, workspace_dir
 
 try:
@@ -54,7 +55,8 @@ class FileReaderTool(BaseTool):
 
                 return pd.read_csv(source).to_string()
             elif format == "pdf":
-                return _doc_parse().extract_pdf(source.read())
+                _doc_parse()  # fail early if the extension is missing
+                return extract_pdf_isolated(source.read())
             elif format == "docx":
                 return _doc_parse().extract_docx(source.read())
             return "Unsupported format"

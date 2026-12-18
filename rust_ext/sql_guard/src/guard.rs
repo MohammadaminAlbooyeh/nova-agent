@@ -4,7 +4,7 @@
 //! text inside string literals can never trigger (or hide) a match, and every
 //! table a query touches is found, including subqueries and joins.
 
-use sqlparser::ast::{visit_relations, ObjectName, Statement};
+use sqlparser::ast::{visit_relations, Expr, ObjectName, Query, SetExpr, Statement, Visit, Visitor};
 use sqlparser::dialect::GenericDialect;
 use sqlparser::parser::Parser;
 use sqlparser::tokenizer::{Token, Tokenizer, Whitespace};
@@ -39,7 +39,8 @@ pub fn check_query(sql: &str) -> Result<(), String> {
         _ => return Err("only SELECT, INSERT, UPDATE and DELETE statements are allowed".to_string()),
     }
 
-    check_relations(statement)
+    check_relations(statement)?;
+    check_structure(statement)
 }
 
 /// Check a bare `WHERE` condition such as `id = 5 AND name = 'x'`.
@@ -60,7 +61,8 @@ pub fn check_where(fragment: &str) -> Result<(), String> {
         return Err("condition must be a single expression".to_string());
     }
 
-    check_relations(&expr)
+    check_relations(&expr)?;
+    check_structure(&expr)
 }
 
 /// Token-level checks shared by both entry points.
@@ -88,11 +90,77 @@ fn check_text(sql: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Functions that read files, load code, sleep or reach other systems. They are
+/// harmless-looking inside a SELECT, so the statement kind alone does not stop them.
+const DENIED_FUNCTIONS: [&str; 15] = [
+    "load_extension", "readfile", "writefile", "edit", "sleep", "benchmark", "randomblob",
+    "zeroblob", "set_config", "current_setting", "query_to_xml", "table_to_xml",
+    "database_to_xml", "lastval", "txid_current",
+];
+/// Postgres system functions, catalogs (`pg_authid` holds password hashes), large
+/// objects and cross-database links.
+const DENIED_PREFIXES: [&str; 3] = ["pg_", "lo_", "dblink"];
+
+fn denied_name(name: &str) -> bool {
+    let name = name.trim_matches(|c| matches!(c, '"' | '`' | '[' | ']')).to_lowercase();
+    DENIED_FUNCTIONS.contains(&name.as_str()) || DENIED_PREFIXES.iter().any(|p| name.starts_with(p))
+}
+
+/// Walks every (sub)query and expression for constructs the statement kind hides.
+struct Structure;
+
+impl Visitor for Structure {
+    type Break = String;
+
+    fn pre_visit_query(&mut self, query: &Query) -> ControlFlow<String> {
+        match set_expr_problem(&query.body) {
+            Some(problem) => ControlFlow::Break(problem),
+            None => ControlFlow::Continue(()),
+        }
+    }
+
+    fn pre_visit_expr(&mut self, expr: &Expr) -> ControlFlow<String> {
+        if let Expr::Function(function) = expr {
+            let name = function.name.to_string();
+            if name.split('.').any(denied_name) {
+                return ControlFlow::Break(format!("function '{name}' is not allowed"));
+            }
+        }
+        ControlFlow::Continue(())
+    }
+}
+
+fn set_expr_problem(body: &SetExpr) -> Option<String> {
+    match body {
+        // `WITH x AS (DELETE FROM t RETURNING *) SELECT * FROM x` is a SELECT
+        // that deletes rows.
+        SetExpr::Insert(_) | SetExpr::Update(_) | SetExpr::Delete(_) | SetExpr::Merge(_) => {
+            Some("data-modifying statements inside a query are not allowed".to_string())
+        }
+        // `SELECT ... INTO new_table` creates a table.
+        SetExpr::Select(select) if select.into.is_some() => {
+            Some("SELECT ... INTO is not allowed".to_string())
+        }
+        SetExpr::SetOperation { left, right, .. } => set_expr_problem(left).or_else(|| set_expr_problem(right)),
+        _ => None,
+    }
+}
+
+fn check_structure<V: Visit>(node: &V) -> Result<(), String> {
+    match node.visit(&mut Structure) {
+        ControlFlow::Break(problem) => Err(problem),
+        ControlFlow::Continue(()) => Ok(()),
+    }
+}
+
 /// Reject the query if any table it reads or writes is sensitive.
 fn check_relations<V: sqlparser::ast::Visit>(node: &V) -> Result<(), String> {
     let flow = visit_relations(node, |name: &ObjectName| match sensitive_part(name) {
         Some(table) => ControlFlow::Break(table),
-        None => ControlFlow::Continue(()),
+        None => match name.to_string().split('.').find(|p| denied_name(p)) {
+            Some(part) => ControlFlow::Break(part.to_string()),
+            None => ControlFlow::Continue(()),
+        },
     });
     match flow {
         ControlFlow::Break(table) => Err(format!("access to table '{table}' is not allowed")),
@@ -198,6 +266,57 @@ mod tests {
         ] {
             let reason = rejected(sql);
             assert!(reason.contains("not allowed"), "{sql}: {reason}");
+        }
+    }
+
+    #[test]
+    fn rejects_data_modifying_ctes_and_select_into() {
+        for sql in [
+            "WITH x AS (DELETE FROM tasks RETURNING *) SELECT * FROM x",
+            "WITH x AS (UPDATE tasks SET a = 1 RETURNING *) SELECT * FROM x",
+            "WITH x AS (INSERT INTO tasks (a) VALUES (1) RETURNING *) SELECT * FROM x",
+            "SELECT * FROM (WITH x AS (DELETE FROM tasks RETURNING *) SELECT * FROM x) t",
+            "SELECT 1 UNION ALL (WITH x AS (DELETE FROM tasks RETURNING *) SELECT id FROM x)",
+            "SELECT * INTO newtab FROM tasks",
+        ] {
+            rejected(sql);
+        }
+    }
+
+    #[test]
+    fn rejects_dangerous_functions_and_system_catalogs() {
+        for sql in [
+            "SELECT pg_read_file('/etc/passwd')",
+            "SELECT pg_sleep(100)",
+            "SELECT PG_SLEEP(100)",
+            "SELECT pg_catalog.pg_read_file('/etc/passwd')",
+            "SELECT load_extension('x')",
+            "SELECT readfile('/etc/passwd')",
+            "SELECT lo_import('/etc/passwd')",
+            "SELECT * FROM tasks WHERE id = (SELECT 1 FROM pg_ls_dir('/'))",
+            "SELECT * FROM pg_authid",
+            "SELECT * FROM pg_catalog.pg_shadow",
+            "SELECT randomblob(1000000000)",
+            "SELECT dblink('host=x', 'select 1')",
+            "UPDATE tasks SET a = sleep(10)",
+        ] {
+            rejected(sql);
+        }
+        assert!(check_where("id = pg_sleep(5)").is_err());
+        assert!(check_where("name = load_extension('x')").is_err());
+    }
+
+    #[test]
+    fn normal_functions_and_ctes_still_work() {
+        for sql in [
+            "SELECT count(*), max(id), lower(name), coalesce(a, 0) FROM tasks GROUP BY name",
+            "WITH recent AS (SELECT * FROM tasks WHERE id > 5) SELECT * FROM recent",
+            "SELECT 1 UNION SELECT 2",
+            "INSERT INTO tasks (name) SELECT name FROM old_tasks",
+            "SELECT * FROM tasks WHERE name LIKE 'pg_%'",
+            "SELECT pgsql_name, lobby FROM tasks",
+        ] {
+            assert_eq!(check_query(sql), Ok(()), "{sql}");
         }
     }
 
