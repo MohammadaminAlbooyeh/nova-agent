@@ -9,7 +9,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # abi3: a single wheel works on every CPython >= 3.11
-pyo3 = { version = "0.27", features = ["abi3-py311"] }
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
 # cap-std resolves every path component relative to an open directory handle,
 # so "..", absolute symlinks and symlink swaps cannot leave that directory
 cap-std = "3"
