@@ -107,6 +107,7 @@ def test_a_request_can_tighten_the_policy():
 
 def test_run_agent_passes_the_clamped_policy(client, monkeypatch):
     seen = {}
+    routes._settings_store.update(maxSteps=20, forbiddenTools=list(security.DEFAULT_FORBIDDEN_TOOLS))
 
     async def fake_run_task(self, task, workflow, config=None):
         seen.update(config)
