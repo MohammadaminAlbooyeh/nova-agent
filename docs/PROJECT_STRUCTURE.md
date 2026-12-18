@@ -145,57 +145,12 @@ mcp_agent_system/
 │       ├── decorators.py           # Custom decorators
 │       └── helpers.py              # Helper functions
 │
-├── 🎨 frontend/                    # React Frontend
+├── 🎨 frontend-angular/            # Angular Frontend (standalone components + signals)
 │   ├── public/                     # Static assets
-│   │   ├── index.html              # Main HTML
-│   │   ├── favicon.ico
-│   │   └── manifest.json
-│   │
-│   └── src/                        # React Source Code
-│       ├── index.tsx               # Entry point
-│       ├── App.tsx                 # Root component
-│       ├── vite.config.ts          # Vite configuration
-│       │
-│       ├── pages/                  # Page components
-│       │   ├── Dashboard.tsx       # Main dashboard
-│       │   ├── Tasks.tsx           # Task management
-│       │   ├── Monitoring.tsx      # Monitoring view
-│       │   ├── Agents.tsx          # Agent control
-│       │   ├── Tools.tsx           # Tool explorer
-│       │   └── Settings.tsx        # System settings
-│       │
-│       ├── components/             # Reusable components
-│       │   ├── TaskCard.tsx        # Task display
-│       │   ├── AgentStatus.tsx     # Agent status indicator
-│       │   ├── ToolList.tsx        # Tool list view
-│       │   ├── MemoryBrowser.tsx   # Memory visualization
-│       │   ├── MetricsChart.tsx    # Metrics chart
-│       │   └── Layout.tsx          # Page layout
-│       │
-│       ├── hooks/                  # Custom React hooks
-│       │   ├── useAgent.ts         # Agent interaction
-│       │   ├── useTasks.ts         # Task management
-│       │   ├── useWebSocket.ts     # WebSocket connection
-│       │   └── useMetrics.ts       # Metrics fetching
-│       │
-│       ├── services/               # API services
-│       │   ├── api.ts              # HTTP client
-│       │   ├── taskService.ts      # Task API calls
-│       │   ├── agentService.ts     # Agent API calls
-│       │   └── metricsService.ts   # Metrics API calls
-│       │
-│       ├── types/                  # TypeScript types
-│       │   ├── agent.ts            # Agent types
-│       │   ├── task.ts             # Task types
-│       │   └── api.ts              # API response types
-│       │
-│       ├── styles/                 # CSS/Styling
-│       │   ├── globals.css         # Global styles
-│       │   └── components.css      # Component styles
-│       │
-│       └── utils/                  # Frontend utilities
-│           ├── formatters.ts       # Data formatting
-│           └── helpers.ts          # Helper functions
+│   └── src/app/
+│       ├── pages/                  # Home, Tasks, Tools, Connections, Monitoring, Settings
+│       ├── components/             # Sidebar, task card, tool list, companion panel
+│       └── core/                   # API, WebSocket, task, tool and settings services
 │
 ├── 📊 monitoring/                  # Observability
 │   ├── prometheus/                 # Prometheus config

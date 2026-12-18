@@ -19,8 +19,8 @@
 
 ### Frontend not loading
 - Check Node.js version (18+)
-- Run `cd frontend && npm install`
-- Check REACT_APP_API_URL
+- Run `cd frontend-angular && npm install`
+- Check the proxy target in `frontend-angular/proxy.conf.json`
 
 ## Logs
 

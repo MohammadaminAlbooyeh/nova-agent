@@ -18,7 +18,7 @@ This starts:
 ## Production Deployment
 
 1. Set environment variables
-2. Build frontend: `cd frontend && npm run build`
+2. Build frontend: `cd frontend-angular && npm run build`
 3. Run with production server: `uvicorn backend.main:app --host 0.0.0.0 --port 8001`
 
 ## Monitoring

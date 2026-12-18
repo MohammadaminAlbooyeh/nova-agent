@@ -48,16 +48,3 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
         working-directory: frontend-angular
 
-  frontend-react:
-    name: npm audit (React)
-    runs-on: ubuntu-latest
-    # react-scripts (Create React App) ships many build-time packages as
-    # dependencies, so this reports instead of failing until it moves to Vite.
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm audit --omit=dev --audit-level=high
-        working-directory: frontend

@@ -11,14 +11,14 @@
 1. Clone the repository
 2. Copy environment file: `cp .env.example .env`
 3. Install Python dependencies: `pip install -r requirements.txt`
-4. Install frontend dependencies: `cd frontend && npm install`
+4. Install frontend dependencies: `cd frontend-angular && npm install`
 5. Start the application: `docker-compose up`
 
 Or run locally:
 ```bash
 python -m mcp_server.server
 uvicorn backend.main:app
-cd frontend && npm start
+cd frontend-angular && npm start
 ```
 
 ## First Task

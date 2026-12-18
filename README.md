@@ -58,7 +58,7 @@ The application is Python. Rust is used for focused extensions (security checks,
 | [backend/](backend) | FastAPI routes, services, database models, Gmail OAuth |
 | [tests/](tests), [scripts/](scripts), [examples/](examples), [config/](config) | Tests, utilities, examples, settings |
 
-The web UI is neither: [frontend-angular/](frontend-angular) is TypeScript, and [frontend/](frontend) holds an earlier React version in JavaScript.
+The web UI is neither: [frontend-angular/](frontend-angular) is TypeScript (Angular).
 
 ## ⚠️ Known Security Limitations
 
@@ -105,7 +105,7 @@ The deployment is single-tenant: one shared token, and session ids are not tied 
 - `tests/unit/test_api_security.py`, `test_security_guards.py`, `test_log_redaction.py`: authentication, policy, limits, SSRF address forms, file-sandbox escapes, zip and XML bombs, mutated PDFs, crash and hang containment.
 - `.github/workflows/security.yml` runs `pip-audit`, `cargo audit` (every extension) and `npm audit` on pushes, pull requests and weekly; `.github/dependabot.yml` opens update pull requests.
 - Found and fixed this way: the `fs_guard.copy` workspace escape; `sql_guard` allowing a `SELECT` that deletes through a CTE, `SELECT ... INTO`, and functions such as `pg_read_file`/`pg_sleep`; an oversized DOCX being truncated instead of rejected; `mcp` 1.27.2 advisories (raised to `>=1.30.0`).
-- Known and not fixed: the React `frontend` depends on Create React App, which carries many audit findings in build-time packages, and `react-router` needs a major upgrade. The Angular frontend audits clean.
+- The Angular frontend audits clean. The earlier React frontend (Create React App, many audit findings) was removed.
 
 ## 🚀 Quick Start
 

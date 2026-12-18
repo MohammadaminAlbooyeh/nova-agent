@@ -33,7 +33,7 @@ Contains 7 detailed interaction sequences:
 - Agent Execution Lifecycle - Complete task flow from start to finish
 - Memory System Architecture - Dual-layer memory with consolidation
 - Backend API & Service Layer - FastAPI routes and services
-- Frontend Real-Time Updates - React dashboard integration
+- Frontend Real-Time Updates - Angular dashboard integration
 - LLM Provider Integration - Multi-provider abstraction layer
 - Data Persistence Layer - Database strategy (PostgreSQL + Redis)
 

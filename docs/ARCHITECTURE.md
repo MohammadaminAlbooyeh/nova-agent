@@ -5,7 +5,7 @@
 ```
 ┌─────────────┐     ┌──────────────┐     ┌──────────────┐
 │   Frontend  │────▶│   Backend    │────▶│  MCP Server  │
-│   (React)   │     │  (FastAPI)   │     │   (Python)   │
+│   (Angular)   │     │  (FastAPI)   │     │   (Python)   │
 └─────────────┘     └──────────────┘     └──────────────┘
                            │                     │
                            ▼                     ▼
@@ -34,7 +34,7 @@
 
 ## Components
 
-- **Frontend**: React SPA with routing
+- **Frontend**: Angular SPA with routing
 - **Backend**: FastAPI REST API
 - **MCP Server**: Tool execution layer
 - **Agent**: Core intelligence
