@@ -1,0 +1,17 @@
+[package]
+name = "fernet_crypto"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "fernet_crypto"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3: a single wheel works on every CPython >= 3.11
+pyo3 = { version = "0.27", features = ["abi3-py311"] }
+# Fernet (AES-128-CBC + HMAC-SHA256), token-compatible with Python's `cryptography`
+fernet = "0.2"
+
+[profile.release]
+lto = true
