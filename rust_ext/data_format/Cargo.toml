@@ -1,0 +1,20 @@
+[package]
+name = "data_format"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "data_format"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3: a single wheel works on every CPython >= 3.11
+pyo3 = { version = "0.27", features = ["abi3-py311"] }
+# preserve_order keeps object keys in input order, like a Python dict;
+# arbitrary_precision keeps big integers and number text exactly
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
+serde = "1"
+csv = "1"
+
+[profile.release]
+lto = true

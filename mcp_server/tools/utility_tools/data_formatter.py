@@ -1,7 +1,10 @@
 import json
-import csv
-import io
 from mcp_server.tools.base_tool import BaseTool
+
+try:
+    import data_format  # Rust extension: pip install ./rust_ext/data_format
+except ImportError:
+    data_format = None
 
 
 class DataFormatterTool(BaseTool):
@@ -20,25 +23,14 @@ class DataFormatterTool(BaseTool):
         }
 
     async def execute(self, data: str, input_format: str, output_format: str) -> str:
-        if input_format == "json":
-            parsed = json.loads(data)
-        elif input_format == "csv":
-            reader = csv.DictReader(io.StringIO(data))
-            parsed = list(reader)
-        else:
-            parsed = data
-
-        if output_format == "json":
-            return json.dumps(parsed, indent=2)
-        elif output_format == "csv":
-            if isinstance(parsed, list) and parsed:
-                output = io.StringIO()
-                writer = csv.DictWriter(output, fieldnames=parsed[0].keys())
-                writer.writeheader()
-                writer.writerows(parsed)
-                return output.getvalue()
-            return str(parsed)
-        elif output_format == "yaml":
+        if data_format is None:
+            raise RuntimeError(
+                "the data_format extension is not installed "
+                "(run: pip install ./rust_ext/data_format)"
+            )
+        if output_format == "yaml":
             import yaml
+
+            parsed = json.loads(data_format.parse_to_json(data, input_format))
             return yaml.dump(parsed, default_flow_style=False)
-        return str(parsed)
+        return data_format.convert(data, input_format, output_format)

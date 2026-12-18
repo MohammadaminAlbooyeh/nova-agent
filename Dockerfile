@@ -7,7 +7,7 @@ COPY --from=rust:1-slim /usr/local/cargo /usr/local/cargo
 ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
 
 COPY rust_ext /src
-RUN pip wheel --no-cache-dir --wheel-dir /wheels /src/calculator /src/vector_search /src/sql_guard /src/fs_guard /src/web_guard /src/email_guard /src/html_parse /src/memory_index /src/wasm_sandbox /src/search_cache /src/doc_parse
+RUN pip wheel --no-cache-dir --wheel-dir /wheels /src/calculator /src/vector_search /src/sql_guard /src/fs_guard /src/web_guard /src/email_guard /src/html_parse /src/memory_index /src/wasm_sandbox /src/data_format /src/search_cache /src/doc_parse
 
 FROM python:3.11-slim
 
